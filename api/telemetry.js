@@ -1,0 +1,59 @@
+const {
+  TOKEN_MINT,
+  ONLINE_WINDOW_MS,
+  hasBlobCredentials,
+  setCors,
+  listAllMiners,
+  fetchSolanaDevnetInfo
+} = require('./_lib/store');
+
+module.exports = async (req, res) => {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
+
+  try {
+    const [miners, chain] = await Promise.all([
+      listAllMiners(),
+      fetchSolanaDevnetInfo()
+    ]);
+
+    const now = Date.now();
+    const activeMiners = miners.filter((m) => {
+      const seenMs = Date.parse(m.last_seen || '');
+      return Number.isFinite(seenMs) && now - seenMs <= ONLINE_WINDOW_MS;
+    });
+
+    const activeComputeTflops = Number(
+      activeMiners.reduce((acc, m) => acc + (Number(m.tflops) || 0), 0).toFixed(2)
+    );
+    const totalMinedRewards = Number(
+      miners.reduce((acc, m) => acc + (Number(m.total_reward) || 0), 0).toFixed(4)
+    );
+    const totalEpochs = miners.reduce((acc, m) => acc + (Number(m.epochs) || 0), 0);
+
+    return res.status(200).json({
+      protocol: 'DecentralizedAI ($DEAI)',
+      status: 'DEVNET PROTOTYPE ACTIVE',
+      network: 'devnet',
+      persistence: hasBlobCredentials() ? 'vercel-blob' : 'memory',
+      solana_slot: chain.slot ? `#${chain.slot.toLocaleString('en-US')}` : null,
+      solana_slot_raw: chain.slot,
+      token_mint: TOKEN_MINT,
+      devnet_supply: chain.supplyUi ? Number(chain.supplyUi).toLocaleString('en-US') : '1,000,000',
+      active_gpu_nodes: activeMiners.length,
+      registered_miners: miners.length,
+      mesh_compute_tflops: activeComputeTflops,
+      total_mined_rewards: totalMinedRewards,
+      total_epochs: totalEpochs,
+      hard_supply_cap: '1,000,000 $DEAI',
+      founder_vesting: '500,000 $DEAI (Planned 1-Yr Cliff + 10%/Yr on Mainnet)',
+      timestamp: new Date().toISOString()
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: 'Telemetry unavailable',
+      details: err && err.message ? err.message : String(err)
+    });
+  }
+};

@@ -1,0 +1,49 @@
+const {
+  ONLINE_WINDOW_MS,
+  setCors,
+  shortenWallet,
+  listAllMiners
+} = require('../_lib/store');
+
+module.exports = async (req, res) => {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
+
+  try {
+    const miners = await listAllMiners();
+    const now = Date.now();
+
+    const sorted = miners
+      .slice()
+      .sort((a, b) => (Number(b.total_reward) || 0) - (Number(a.total_reward) || 0))
+      .slice(0, 50)
+      .map((m, idx) => {
+        const seenMs = Date.parse(m.last_seen || '');
+        const online = Number.isFinite(seenMs) && now - seenMs <= ONLINE_WINDOW_MS;
+        return {
+          rank: idx + 1,
+          wallet: m.wallet,
+          wallet_short: shortenWallet(m.wallet),
+          node_id: m.node_id,
+          hardware: m.hardware || 'Compute Node',
+          engine_mode: m.engine_mode || 'Tensor Matrix Compute',
+          tflops: Number((Number(m.tflops) || 0).toFixed(3)),
+          mined: Number((Number(m.total_reward) || 0).toFixed(4)),
+          epochs: Number(m.epochs || 0),
+          online,
+          last_seen: m.last_seen || null
+        };
+      });
+
+    return res.status(200).json({
+      count: sorted.length,
+      leaders: sorted
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: 'Leaderboard unavailable',
+      details: err && err.message ? err.message : String(err)
+    });
+  }
+};

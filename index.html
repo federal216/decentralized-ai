@@ -6,12 +6,12 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>DecentralizedAI ($DEAI) — Sovereign DePIN Neural Compute Mesh</title>
-  <meta name="description" content="DecentralizedAI ($DEAI) aggregates consumer NVIDIA GPUs into an uncensored, open-source peer-to-peer neural inference supercomputer. Proof-of-Inference consensus.">
+  <title>DecentralizedAI ($DEAI) — Open-Source DePIN Testnet Prototype</title>
+  <meta name="description" content="DecentralizedAI ($DEAI) — Open-source Solana Devnet prototype for distributed GPU/CPU compute benchmarking and Proof-of-Inference verification.">
 
   <!-- Open Graph -->
-  <meta property="og:title" content="DecentralizedAI ($DEAI) — Sovereign DePIN Neural Mesh">
-  <meta property="og:description" content="Break the AWS & OpenAI compute monopoly. Distributed LLM inference on consumer GPUs.">
+  <meta property="og:title" content="DecentralizedAI ($DEAI) — Open-Source DePIN Testnet">
+  <meta property="og:description" content="Solana Devnet prototype uniting consumer GPUs & CPUs for decentralized AI compute and verifiable Proof-of-Inference.">
   <meta property="og:type" content="website">
 
   <!-- Tailwind CSS -->
@@ -49,42 +49,37 @@
 
   <style>
     body { background-color: #07090E; color: #F3F4F6; }
-    .glow-emerald { box-shadow: 0 0 35px rgba(16, 185, 129, 0.25); }
-    .glow-cyan { box-shadow: 0 0 35px rgba(6, 182, 212, 0.25); }
+    .glow-emerald { box-shadow: 0 0 35px rgba(16, 185, 129, 0.18); }
+    .glow-cyan { box-shadow: 0 0 35px rgba(6, 182, 212, 0.18); }
     .grid-bg {
       background-image: radial-gradient(rgba(16, 185, 129, 0.08) 1px, transparent 1px),
                         radial-gradient(rgba(6, 182, 212, 0.05) 1px, transparent 1px);
       background-size: 32px 32px;
       background-position: 0 0, 16px 16px;
     }
-    @keyframes scanline {
-      0% { transform: translateY(-100%); }
-      100% { transform: translateY(1000%); }
-    }
-    .scan-beam { animation: scanline 4s linear infinite; }
   </style>
 </head>
 <body class="font-sans antialiased selection:bg-emerald-500 selection:text-black grid-bg min-h-screen">
 
-  <!-- Top Telemetry Ticker Bar -->
-  <div class="border-b border-white/5 bg-zinc-950/80 backdrop-blur-md px-4 py-2 sticky top-0 z-50">
+  <!-- Top Live Telemetry Ticker Bar -->
+  <div class="border-b border-white/5 bg-zinc-950/85 backdrop-blur-md px-4 py-2 sticky top-0 z-50">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono">
       <div class="flex items-center gap-4">
         <div class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          <span class="text-zinc-400">NETWORK STATUS: <strong class="text-emerald-400" id="network-status">DEVNET ACTIVE</strong></span>
+          <span class="text-zinc-400">STATUS: <strong class="text-emerald-400" id="network-status">DEVNET PROTOTYPE</strong></span>
         </div>
         <div class="hidden sm:flex items-center gap-2 text-zinc-500">
           <span>|</span>
-          <span>ACTIVE GPU NODES: <strong class="text-white" id="node-count">1,482</strong></span>
+          <span>ONLINE MINERS: <strong class="text-white" id="node-count">--</strong></span>
           <span>|</span>
-          <span>MESH COMPUTE: <strong class="text-cyan-400" id="mesh-compute">84.6 TFLOPS</strong></span>
+          <span>LIVE COMPUTE: <strong class="text-cyan-400" id="mesh-compute">-- TFLOPS</strong></span>
         </div>
       </div>
       <div class="flex items-center gap-3">
-        <span class="text-zinc-400">SOLANA DEVNET SLOT: <strong class="text-white" id="block-height">#524,978,199</strong></span>
-        <a href="#node-runner" class="px-2.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold hover:bg-emerald-500/20 transition-all">
-          Connect Node →
+        <span class="text-zinc-400">SOLANA DEVNET SLOT: <strong class="text-white" id="block-height">Syncing...</strong></span>
+        <a href="#leaderboard" class="px-2.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold hover:bg-emerald-500/20 transition-all">
+          Live Leaderboard →
         </a>
       </div>
     </div>
@@ -101,19 +96,23 @@
           <span>DecentralizedAI</span>
           <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-mono text-[10px] border border-emerald-500/20">$DEAI</span>
         </div>
-        <div class="text-[10px] text-zinc-400 font-mono">Sovereign DePIN Neural Mesh</div>
+        <div class="text-[10px] text-zinc-400 font-mono">Open-Source DePIN Testnet</div>
       </div>
     </div>
 
     <div class="hidden md:flex items-center gap-6 text-xs font-semibold text-zinc-400">
       <a href="#vision" class="hover:text-white transition-colors">Vision</a>
-      <a href="#node-runner" class="hover:text-emerald-400 transition-colors">Live Node Test</a>
+      <a href="#node-runner" class="hover:text-emerald-400 transition-colors">Worker Node</a>
+      <a href="#leaderboard" class="hover:text-emerald-400 transition-colors">Leaderboard</a>
       <a href="#tokenomics" class="hover:text-white transition-colors">Tokenomics</a>
       <a href="whitepaper.html" class="hover:text-emerald-400 transition-colors flex items-center gap-1 font-bold text-white">
         Whitepaper <i data-lucide="file-text" class="w-3 h-3 text-emerald-400"></i>
       </a>
       <a href="https://github.com/federal216/decentralized-ai" target="_blank" class="hover:text-white transition-colors flex items-center gap-1">
         GitHub <i data-lucide="github" class="w-3 h-3"></i>
+      </a>
+      <a href="https://x.com/ibrahimkarakoc_" target="_blank" class="hover:text-white transition-colors flex items-center gap-1">
+        X <i data-lucide="at-sign" class="w-3 h-3 text-cyan-400"></i>
       </a>
     </div>
 
@@ -128,8 +127,8 @@
   <!-- Hero & Vision Section -->
   <section id="vision" class="max-w-5xl mx-auto px-4 pt-16 pb-12 text-center">
     <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-bold uppercase tracking-wider mb-8">
-      <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
-      <span>Solana DePIN × Open-Source LLM Inference Mesh</span>
+      <i data-lucide="flask-conical" class="w-4 h-4 text-emerald-400"></i>
+      <span>Early Prototype • Solana Devnet Testnet Live (No Mainnet Token Yet)</span>
     </div>
 
     <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.08] mb-6">
@@ -140,22 +139,22 @@
     </h1>
 
     <p class="text-base sm:text-lg text-zinc-300 max-w-2xl mx-auto mb-10 leading-relaxed font-normal">
-      Over 150 million consumer NVIDIA RTX GPUs sit idle every day. <strong>DecentralizedAI ($DEAI)</strong> unites them into a censorship-resistant peer-to-peer compute network. Run DeepSeek-R1, Qwen 2.5, and Llama 3 on consumer hardware—and earn protocol rewards.
+      <strong>DecentralizedAI ($DEAI)</strong> is an open-source DePIN prototype on Solana Devnet. Connect your GPU/CPU with our Python worker client to run real local matrix &amp; LLM compute benchmarks, generate Proof-of-Inference hashes, and record your Solana wallet on the live Testnet leaderboard.
     </p>
 
     <!-- Quick CTA Row -->
     <div class="flex flex-wrap items-center justify-center gap-4 mb-14">
-      <button onclick="openTestnetModal()" class="px-8 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm shadow-[0_0_40px_rgba(16,185,129,0.35)] hover:scale-[1.03] transition-all flex items-center gap-2">
-        <i data-lucide="rocket" class="w-5 h-5"></i>
-        <span>Explore $DEAI Token</span>
-      </button>
-      <a href="#node-runner" class="px-7 py-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 text-white font-bold text-sm shadow-lg hover:border-emerald-500/40 transition-all flex items-center gap-2">
-        <i data-lucide="terminal" class="w-5 h-5 text-emerald-400"></i>
-        <span>Test WebGPU Node</span>
+      <a href="#node-runner" class="px-8 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm shadow-[0_0_40px_rgba(16,185,129,0.3)] hover:scale-[1.03] transition-all flex items-center gap-2">
+        <i data-lucide="download" class="w-5 h-5"></i>
+        <span>Run Worker Node</span>
+      </a>
+      <a href="#leaderboard" class="px-7 py-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 text-white font-bold text-sm shadow-lg hover:border-emerald-500/40 transition-all flex items-center gap-2">
+        <i data-lucide="trophy" class="w-5 h-5 text-emerald-400"></i>
+        <span>Live Testnet Leaderboard</span>
       </a>
       <a href="whitepaper.html" class="px-6 py-4 rounded-2xl bg-zinc-900/40 hover:bg-zinc-800/80 border border-white/5 text-zinc-300 hover:text-white font-semibold text-sm transition-all flex items-center gap-2">
         <i data-lucide="file-text" class="w-4 h-4 text-emerald-400"></i>
-        <span>Read Whitepaper v2.0</span>
+        <span>Whitepaper v2.0</span>
       </a>
     </div>
 
@@ -172,114 +171,160 @@
     </div>
   </section>
 
-  <!-- Key Statistics Grid -->
+  <!-- Live Telemetry Statistics Grid (Zero Hardcoded Fake Metrics) -->
   <section class="max-w-6xl mx-auto px-4 py-8">
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div class="p-6 rounded-2xl bg-[#0D111A] border border-white/5 text-center glow-emerald">
-        <div class="text-3xl font-extrabold text-white font-mono mb-1" id="stat-nodes">1,482+</div>
-        <div class="text-xs text-zinc-400 font-semibold">Active RTX Worker Nodes</div>
+        <div class="text-3xl font-extrabold text-white font-mono mb-1" id="stat-nodes">--</div>
+        <div class="text-xs text-zinc-400 font-semibold">Online Miners (Last 2m)</div>
+        <div class="text-[10px] text-zinc-500 font-mono mt-1" id="stat-registered">-- registered wallets</div>
       </div>
       <div class="p-6 rounded-2xl bg-[#0D111A] border border-white/5 text-center glow-cyan">
-        <div class="text-3xl font-extrabold text-cyan-400 font-mono mb-1" id="stat-latency">18.4 ms</div>
-        <div class="text-xs text-zinc-400 font-semibold">Average Shard Latency</div>
+        <div class="text-3xl font-extrabold text-cyan-400 font-mono mb-1" id="stat-tflops">--</div>
+        <div class="text-xs text-zinc-400 font-semibold">Measured Compute (TFLOPS)</div>
+        <div class="text-[10px] text-zinc-500 font-mono mt-1">Real active node sum</div>
       </div>
       <div class="p-6 rounded-2xl bg-[#0D111A] border border-white/5 text-center">
-        <div class="text-3xl font-extrabold text-emerald-400 font-mono mb-1">$0.0004</div>
-        <div class="text-xs text-zinc-400 font-semibold">Avg Cost / 1k Tokens (-92% vs AWS)</div>
+        <div class="text-3xl font-extrabold text-emerald-400 font-mono mb-1" id="stat-points">--</div>
+        <div class="text-xs text-zinc-400 font-semibold">Synced Testnet Points</div>
+        <div class="text-[10px] text-zinc-500 font-mono mt-1" id="stat-epochs">-- verified epochs</div>
       </div>
       <div class="p-6 rounded-2xl bg-[#0D111A] border border-white/5 text-center">
-        <div class="text-3xl font-extrabold text-violet-400 font-mono mb-1">100%</div>
-        <div class="text-xs text-zinc-400 font-semibold">Uncensored Open-Source Mesh</div>
+        <div class="text-3xl font-extrabold text-violet-400 font-mono mb-1" id="stat-supply">1,000,000</div>
+        <div class="text-xs text-zinc-400 font-semibold">Devnet Max Supply ($DEAI)</div>
+        <div class="text-[10px] text-zinc-500 font-mono mt-1">Mint authority revoked</div>
       </div>
     </div>
   </section>
 
-  <!-- Interactive Live Node Simulator Section -->
+  <!-- Worker Client & Browser UI Demo Section -->
   <section id="node-runner" class="max-w-5xl mx-auto px-4 py-16">
     <div class="text-center mb-8">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 font-mono text-xs font-bold mb-3 border border-cyan-500/20">
-        <i data-lucide="activity" class="w-3.5 h-3.5"></i>
-        <span>INTERACTIVE PROOF-OF-INFERENCE (PoI) SIMULATOR</span>
+        <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+        <span>PYTHON WORKER CLIENT + BROWSER PREVIEW</span>
       </div>
-      <h2 class="text-3xl font-black text-white">Experience Decentralized Mining in Your Browser</h2>
-      <p class="text-sm text-zinc-400 max-w-xl mx-auto mt-2">
-        Connect your hardware to the simulated testnet. Watch peer shards allocate and mine real-time $DEAI tokens.
+      <h2 class="text-3xl font-black text-white">Join the Open-Source Testnet</h2>
+      <p class="text-sm text-zinc-400 max-w-2xl mx-auto mt-2">
+        Run <code class="text-emerald-400">scripts/worker_node.py</code> (or <code class="text-emerald-400">start_miner.bat</code> on Windows) with your Solana wallet to execute real local matrix/Ollama compute and sync points directly to our live Vercel Blob ledger.
       </p>
     </div>
 
-    <!-- Cyberpunk Terminal Container -->
+    <!-- CLI Quickstart Strip -->
+    <div class="mb-6 p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs font-mono">
+      <div class="text-zinc-300">
+        <span class="text-emerald-400 font-bold">CLI Quickstart:</span>
+        <code class="ml-2 text-white">git clone https://github.com/federal216/decentralized-ai &amp;&amp; cd decentralized-ai &amp;&amp; python scripts/worker_node.py --wallet YOUR_SOLANA_WALLET</code>
+      </div>
+      <a href="start_miner.bat" download class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold shrink-0 transition-all">
+        Download start_miner.bat
+      </a>
+    </div>
+
+    <!-- Browser Preview Simulator Container -->
     <div class="rounded-3xl bg-zinc-950 border border-emerald-500/30 overflow-hidden shadow-2xl relative">
-      <!-- Window Title Bar -->
-      <div class="bg-zinc-900/90 border-b border-white/10 px-4 py-3 flex items-center justify-between">
+      <div class="bg-zinc-900/90 border-b border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="w-3 h-3 rounded-full bg-rose-500"></span>
           <span class="w-3 h-3 rounded-full bg-amber-500"></span>
           <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
-          <span class="text-xs font-mono text-zinc-400 ml-2">deai-worker-node — python3 worker_node.py</span>
+          <span class="text-xs font-mono text-zinc-400 ml-2">browser-ui-preview — local simulation only</span>
         </div>
-        <div class="flex items-center gap-3">
-          <span class="text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            SHARD ENGINE: ONLINE
-          </span>
-        </div>
+        <span class="text-[10px] font-mono px-2.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+          UI PREVIEW DEMO (NOT ON-CHAIN)
+        </span>
       </div>
 
-      <!-- Terminal Body -->
-      <div class="p-6 font-mono text-xs space-y-2 min-h-[320px] max-h-[420px] overflow-y-auto bg-black/90" id="terminal-body">
-        <div class="text-emerald-400">[*] Initializing DecentralizedAI Peer-to-Peer Subsystem...</div>
-        <div class="text-zinc-400">[✔] Local Compute Target: NVIDIA GeForce RTX 3060 / 4090 Compatible</div>
-        <div class="text-zinc-400">[✔] CUDA Core Acceleration: DIRECT COMPUTE READY</div>
-        <div class="text-cyan-400">[✔] Connected to Solana Devnet Gateway RPC: https://api.devnet.solana.com</div>
+      <div class="p-6 font-mono text-xs space-y-2 min-h-[260px] max-h-[360px] overflow-y-auto bg-black/90" id="terminal-body">
+        <div class="text-emerald-400">[*] Browser UI Preview Ready.</div>
+        <div class="text-zinc-400">[i] Click "Preview Node UI" below for a local browser simulation, OR run scripts/worker_node.py for real hardware compute &amp; live leaderboard tracking.</div>
+        <div class="text-cyan-400">[✔] Live Telemetry API: https://decentralized-ai-beta.vercel.app/api/telemetry</div>
         <div class="text-zinc-500">--------------------------------------------------------------------------------</div>
       </div>
 
-      <!-- Terminal Action Footer -->
       <div class="p-4 bg-zinc-900/80 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-4 text-xs font-mono">
           <div>
-            <span class="text-zinc-400">TOTAL MINED:</span>
-            <strong class="text-emerald-400 text-sm ml-1" id="mined-balance">0.00 $DEAI</strong>
+            <span class="text-zinc-400">PREVIEW TOTAL:</span>
+            <strong class="text-emerald-400 text-sm ml-1" id="mined-balance">0.0000 demo</strong>
           </div>
           <div>
-            <span class="text-zinc-400">HASH SPEED:</span>
-            <strong class="text-cyan-400 text-sm ml-1" id="hash-speed">0.0 MH/s</strong>
+            <span class="text-zinc-400">MODE:</span>
+            <strong class="text-cyan-400 text-sm ml-1" id="hash-speed">Idle</strong>
           </div>
         </div>
 
         <div class="flex items-center gap-3">
-          <button id="toggle-node-btn" onclick="toggleSimulatedNode()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-emerald-500/20 transition-all">
-            <i data-lucide="play" class="w-4 h-4"></i>
-            <span id="node-btn-text">Start Mining Node</span>
+          <button id="toggle-node-btn" onclick="toggleSimulatedNode()" class="px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 font-extrabold text-xs flex items-center gap-2 transition-all">
+            <i data-lucide="play" class="w-4 h-4 text-emerald-400"></i>
+            <span id="node-btn-text">Preview Node UI</span>
           </button>
           <a href="start_miner.bat" download class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-black text-xs font-black hover:opacity-95 transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20">
             <i data-lucide="play-circle" class="w-4 h-4"></i>
-            <span>1-Click Miner (.bat)</span>
+            <span>Real Miner (.bat)</span>
           </a>
           <a href="scripts/worker_node.py" download class="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-xs font-semibold text-zinc-300 transition-all flex items-center gap-1.5">
-            <i data-lucide="terminal" class="w-4 h-4 text-cyan-400"></i>
-            <span>Python CLI</span>
+            <i data-lucide="code" class="w-4 h-4 text-cyan-400"></i>
+            <span>worker_node.py</span>
           </a>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Hardware Rewards Matrix Table -->
-  <section class="max-w-4xl mx-auto px-4 py-12">
-    <div class="text-center mb-8">
-      <h3 class="text-2xl font-black text-white">Estimated Node Mining Yields</h3>
-      <p class="text-xs text-zinc-400 mt-1">Based on current epoch Proof-of-Inference emission model</p>
+  <!-- Live Testnet Miners Leaderboard -->
+  <section id="leaderboard" class="max-w-5xl mx-auto px-4 py-12 border-t border-white/5">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 font-mono text-xs font-bold mb-2 border border-emerald-500/20">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span>REAL-TIME PERSISTENT LEDGER (VERCEL BLOB)</span>
+        </div>
+        <h3 class="text-2xl font-black text-white">Live Testnet Leaderboard</h3>
+        <p class="text-xs text-zinc-400 mt-1">Only real wallets registered via <code class="text-emerald-400">worker_node.py</code> appear here.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <input id="wallet-filter" type="text" oninput="renderLeaderboard()" placeholder="Filter by Solana wallet..." class="px-3.5 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500/50 w-64">
+      </div>
     </div>
 
     <div class="overflow-x-auto rounded-2xl border border-white/10 bg-[#0D111A]">
       <table class="w-full text-left text-xs font-mono">
         <thead class="bg-zinc-900/90 text-zinc-400 border-b border-white/5">
           <tr>
-            <th class="py-3 px-4 font-bold">GPU / HARDWARE TARGET</th>
-            <th class="py-3 px-4 font-bold">VRAM</th>
-            <th class="py-3 px-4 font-bold">ESTIMATED SPEED</th>
-            <th class="py-3 px-4 font-bold">DAILY EMISSION</th>
+            <th class="py-3 px-4 font-bold">RANK</th>
+            <th class="py-3 px-4 font-bold">STATUS</th>
+            <th class="py-3 px-4 font-bold">SOLANA WALLET</th>
+            <th class="py-3 px-4 font-bold">HARDWARE</th>
+            <th class="py-3 px-4 font-bold">ENGINE</th>
+            <th class="py-3 px-4 font-bold">TFLOPS</th>
+            <th class="py-3 px-4 font-bold">EPOCHS</th>
+            <th class="py-3 px-4 font-bold text-right">TESTNET POINTS</th>
+          </tr>
+        </thead>
+        <tbody id="leaderboard-body" class="divide-y divide-white/5 text-zinc-300">
+          <tr>
+            <td colspan="8" class="py-8 px-4 text-center text-zinc-500">Loading live testnet miners...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Reference Hardware Profiles Table -->
+  <section class="max-w-4xl mx-auto px-4 py-12">
+    <div class="text-center mb-8">
+      <h3 class="text-2xl font-black text-white">Supported Compute Targets</h3>
+      <p class="text-xs text-zinc-400 mt-1">Reference hardware tiers for local Ollama inference and tensor matrix benchmarking</p>
+    </div>
+
+    <div class="overflow-x-auto rounded-2xl border border-white/10 bg-[#0D111A]">
+      <table class="w-full text-left text-xs font-mono">
+        <thead class="bg-zinc-900/90 text-zinc-400 border-b border-white/5">
+          <tr>
+            <th class="py-3 px-4 font-bold">HARDWARE TARGET</th>
+            <th class="py-3 px-4 font-bold">MEMORY</th>
+            <th class="py-3 px-4 font-bold">COMPUTE ENGINE</th>
             <th class="py-3 px-4 font-bold">STATUS</th>
           </tr>
         </thead>
@@ -287,41 +332,28 @@
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
               <i data-lucide="laptop" class="w-4 h-4 text-emerald-400"></i>
-              NVIDIA RTX 3060 (Laptop/Desktop)
+              NVIDIA RTX 3060 / 4060
             </td>
-            <td class="py-3.5 px-4 text-zinc-400">6 - 12 GB</td>
-            <td class="py-3.5 px-4 text-cyan-400">42 tokens/sec</td>
-            <td class="py-3.5 px-4 font-bold text-emerald-400">~1.4 $DEAI / day</td>
-            <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">OPTIMAL</span></td>
+            <td class="py-3.5 px-4 text-zinc-400">6 - 12 GB VRAM</td>
+            <td class="py-3.5 px-4 text-cyan-400">CUDA / Ollama 7B-8B</td>
+            <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">VERIFIED</span></td>
           </tr>
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
               <i data-lucide="monitor" class="w-4 h-4 text-emerald-400"></i>
-              NVIDIA RTX 4070 / 4080
+              NVIDIA RTX 4070 / 4090
             </td>
-            <td class="py-3.5 px-4 text-zinc-400">12 - 16 GB</td>
-            <td class="py-3.5 px-4 text-cyan-400">94 tokens/sec</td>
-            <td class="py-3.5 px-4 font-bold text-emerald-400">~3.8 $DEAI / day</td>
-            <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">HIGH YIELD</span></td>
+            <td class="py-3.5 px-4 text-zinc-400">12 - 24 GB VRAM</td>
+            <td class="py-3.5 px-4 text-cyan-400">CUDA / Ollama 14B-32B</td>
+            <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">SUPPORTED</span></td>
           </tr>
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
-              <i data-lucide="server" class="w-4 h-4 text-emerald-400"></i>
-              NVIDIA RTX 4090 / A100
+              <i data-lucide="cpu" class="w-4 h-4 text-zinc-400"></i>
+              Modern Multi-Core CPU (x64 / Apple Silicon)
             </td>
-            <td class="py-3.5 px-4 text-zinc-400">24 - 80 GB</td>
-            <td class="py-3.5 px-4 text-cyan-400">210 tokens/sec</td>
-            <td class="py-3.5 px-4 font-bold text-emerald-400">~9.2 $DEAI / day</td>
-            <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">ENTERPRISE</span></td>
-          </tr>
-          <tr class="hover:bg-white/[0.02]">
-            <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
-              <i data-lucide="apple" class="w-4 h-4 text-zinc-400"></i>
-              Apple Silicon (M2 / M3 / M4 Max)
-            </td>
-            <td class="py-3.5 px-4 text-zinc-400">32 - 128 GB Unified</td>
-            <td class="py-3.5 px-4 text-cyan-400">68 tokens/sec</td>
-            <td class="py-3.5 px-4 font-bold text-emerald-400">~2.6 $DEAI / day</td>
+            <td class="py-3.5 px-4 text-zinc-400">8 - 128 GB RAM</td>
+            <td class="py-3.5 px-4 text-cyan-400">NumPy BLAS / Python Matrix</td>
             <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">SUPPORTED</span></td>
           </tr>
         </tbody>
@@ -334,15 +366,14 @@
     <div class="text-center mb-12">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 font-mono text-xs font-bold mb-3 border border-emerald-500/20">
         <i data-lucide="pie-chart" class="w-3.5 h-3.5"></i>
-        <span>ULTRA-SCARCE 1,000,000 TOTAL SUPPLY</span>
+        <span>PLANNED 1,000,000 MAX SUPPLY TOKENOMICS</span>
       </div>
-      <h2 class="text-3xl sm:text-4xl font-black text-white">Institutional Tokenomics</h2>
+      <h2 class="text-3xl sm:text-4xl font-black text-white">Tokenomics Architecture</h2>
       <p class="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto mt-2">
-        Hard-capped like Bitcoin and Yearn Finance. 50% locked in founder on-chain vault with gradual releases.
+        Deployed on Solana Devnet with 1,000,000 capped supply (mint revoked). Designed for 50% founder timelock on future Mainnet launch.
       </p>
     </div>
 
-    <!-- 4 Tokenomics Pillars Grid -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
       <div class="p-5 rounded-2xl bg-[#0D111A] border border-white/10 text-center">
         <div class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white mx-auto mb-3">
@@ -350,7 +381,7 @@
         </div>
         <div class="text-xl font-black text-white font-mono">1,000,000</div>
         <div class="text-[11px] text-zinc-400 mt-0.5 font-semibold">Strict Max Supply</div>
-        <p class="text-[10px] text-zinc-500 mt-2">Non-mintable. Hard supply cap.</p>
+        <p class="text-[10px] text-zinc-500 mt-2">Mint authority revoked on Devnet.</p>
       </div>
 
       <div class="p-5 rounded-2xl bg-[#0D111A] border border-amber-500/20 text-center">
@@ -358,7 +389,7 @@
           <i data-lucide="lock" class="w-5 h-5"></i>
         </div>
         <div class="text-xl font-black text-amber-400 font-mono">500,000 (50%)</div>
-        <div class="text-[11px] text-zinc-400 mt-0.5 font-semibold">Founder Vault</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5 font-semibold">Founder Vault Plan</div>
         <p class="text-[10px] text-zinc-500 mt-2">1-Yr Cliff + 10-Yr Linear Vesting.</p>
       </div>
 
@@ -368,7 +399,7 @@
         </div>
         <div class="text-xl font-black text-emerald-400 font-mono">250,000 (25%)</div>
         <div class="text-[11px] text-zinc-400 mt-0.5 font-semibold">GPU Mining Pool</div>
-        <p class="text-[10px] text-zinc-500 mt-2">36-Month PoI dual-metric halving curve.</p>
+        <p class="text-[10px] text-zinc-500 mt-2">36-Month PoI halving curve.</p>
       </div>
 
       <div class="p-5 rounded-2xl bg-[#0D111A] border border-cyan-500/20 text-center">
@@ -376,20 +407,19 @@
           <i data-lucide="flame" class="w-5 h-5"></i>
         </div>
         <div class="text-xl font-black text-cyan-400 font-mono">150,000 (15%)</div>
-        <div class="text-[11px] text-zinc-400 mt-0.5 font-semibold">DEX Liquidity Pool</div>
-        <p class="text-[10px] text-zinc-500 mt-2">Raydium LP tokens 100% permanently burned.</p>
+        <div class="text-[11px] text-zinc-400 mt-0.5 font-semibold">Future DEX Liquidity</div>
+        <p class="text-[10px] text-zinc-500 mt-2">Planned for Mainnet TGE.</p>
       </div>
     </div>
 
-    <!-- Whitepaper Callout -->
     <div class="p-6 rounded-2xl bg-zinc-900/60 border border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4">
       <div>
         <h4 class="text-sm font-bold text-white flex items-center gap-2 font-mono">
           <i data-lucide="file-text" class="w-4 h-4 text-emerald-400"></i>
-          Official Whitepaper Specification v2.0 Released
+          Technical Whitepaper Specification v2.0
         </h4>
         <p class="text-xs text-zinc-400 mt-1">
-          Explore the mathematical Proof-of-Inference (PoI) consensus and 4-year emission halving curve.
+          Explore the Proof-of-Inference (PoI) design and planned Mainnet tokenomics.
         </p>
       </div>
       <a href="whitepaper.html" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs shadow-lg shadow-emerald-500/20 shrink-0 flex items-center gap-2 transition-all">
@@ -401,19 +431,21 @@
 
   <!-- Footer -->
   <footer class="border-t border-white/5 py-12 px-4 text-center text-xs text-zinc-500 max-w-5xl mx-auto space-y-4">
-    <div class="flex items-center justify-center gap-6 text-sm font-semibold text-zinc-400">
+    <div class="flex flex-wrap items-center justify-center gap-6 text-sm font-semibold text-zinc-400">
       <button onclick="openTestnetModal()" class="hover:text-emerald-400 transition-colors">Testnet Portal</button>
+      <a href="#leaderboard" class="hover:text-emerald-400 transition-colors">Leaderboard</a>
       <a href="https://explorer.solana.com/address/9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh?cluster=devnet" target="_blank" class="hover:text-cyan-400 transition-colors">Solana Explorer</a>
       <a href="https://github.com/federal216/decentralized-ai" target="_blank" class="hover:text-white transition-colors">GitHub Repository</a>
       <a href="whitepaper.html" class="text-emerald-400 hover:underline">Whitepaper v2.0</a>
+      <a href="https://x.com/ibrahimkarakoc_" target="_blank" class="text-cyan-400 hover:underline">X (@ibrahimkarakoc_)</a>
     </div>
 
     <p class="text-[11px] text-zinc-500 max-w-xl mx-auto leading-relaxed font-mono">
-      DecentralizedAI ($DEAI) is an open-source decentralized physical infrastructure protocol. Not financial advice. Past performance of cryptographic tokens does not guarantee future valuation.
+      DecentralizedAI ($DEAI) is an experimental open-source prototype on Solana Devnet. Currently no Mainnet token or public market liquidity exists. Not financial advice.
     </p>
 
     <div class="text-[10px] text-zinc-600 font-mono">
-      DecentralizedAI Protocol &bull; Peer-to-Peer Neural Mesh &bull; Built on Solana Devnet
+      DecentralizedAI Protocol &bull; Open-Source DePIN Prototype &bull; Solana Devnet
     </div>
   </footer>
 
@@ -421,19 +453,19 @@
   <div id="testnet-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-zinc-950 border border-emerald-500/40 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
       <button onclick="closeTestnetModal()" class="absolute top-5 right-5 text-zinc-400 hover:text-white text-lg font-bold">✕</button>
-      
+
       <div class="flex items-center gap-3 mb-4">
         <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
           <i data-lucide="shield-check" class="w-5 h-5"></i>
         </div>
         <div>
-          <h3 class="text-lg font-black text-white">$DEAI Public Testnet Hub</h3>
-          <span class="text-xs text-emerald-400 font-mono font-bold">Solana Devnet Cluster Live</span>
+          <h3 class="text-lg font-black text-white">$DEAI Public Devnet Testnet</h3>
+          <span class="text-xs text-emerald-400 font-mono font-bold">Early Prototype • Live Ledger Sync</span>
         </div>
       </div>
 
       <p class="text-xs text-zinc-300 leading-relaxed mb-4">
-        DecentralizedAI ($DEAI) is currently in its <strong>Incentivized Testnet Epoch</strong>. The SPL token is verified on Solana Devnet with a permanently capped 1,000,000 max supply. Mainnet DEX trading (Raydium & Pump.fun) will launch at the end of this epoch. Early node operators receive guaranteed retroactive airdrop allocation!
+        DecentralizedAI ($DEAI) is currently running on <strong>Solana Devnet</strong> as an open-source prototype. The Devnet SPL token has a capped 1,000,000 supply (mint authority revoked). Running <code class="text-emerald-400">worker_node.py</code> records your wallet &amp; measured compute points to our live Testnet leaderboard.
       </p>
 
       <div class="p-3 bg-zinc-900/90 rounded-xl border border-white/10 mb-5 font-mono text-xs">
@@ -452,7 +484,7 @@
         </a>
         <a href="start_miner.bat" download class="p-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-center flex items-center justify-center gap-2 transition-all col-span-1 sm:col-span-2 shadow-lg shadow-emerald-500/20">
           <i data-lucide="play-circle" class="w-4 h-4"></i>
-          <span>Download 1-Click Miner (Windows .bat)</span>
+          <span>Download 1-Click Worker (Windows .bat)</span>
         </a>
       </div>
     </div>
@@ -461,7 +493,13 @@
   <script>
     lucide.createIcons();
 
-    // Modal Handlers
+    const params = new URLSearchParams(window.location.search);
+    const API_BASE = params.get('local') === '1'
+      ? 'http://localhost:8000'
+      : 'https://decentralized-ai-beta.vercel.app';
+
+    let latestLeaders = [];
+
     function openTestnetModal() {
       document.getElementById('testnet-modal').classList.remove('hidden');
       lucide.createIcons();
@@ -470,7 +508,6 @@
       document.getElementById('testnet-modal').classList.add('hidden');
     }
 
-    // Copy CA
     function copyCA() {
       const text = document.getElementById('ca-text').innerText;
       navigator.clipboard.writeText(text).then(() => {
@@ -480,45 +517,97 @@
       });
     }
 
-    // Live Telemetry Sync (Connects to backend or falls back to live Solana RPC)
-    async function syncLiveTelemetry() {
-      // 1. Try local FastAPI Backend
-      try {
-        const res = await fetch("http://localhost:8000/api/telemetry", { signal: AbortSignal.timeout(1000) });
-        if (res.ok) {
-          const data = await res.json();
-          document.getElementById('block-height').innerText = data.solana_slot;
-          document.getElementById('node-count').innerText = data.active_gpu_nodes.toLocaleString();
-          document.getElementById('stat-nodes').innerText = data.active_gpu_nodes.toLocaleString() + "+";
-          document.getElementById('mesh-compute').innerText = data.mesh_compute_tflops + " TFLOPS";
-          return;
-        }
-      } catch (e) {
-        // Fallback to direct Solana Devnet RPC
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function renderLeaderboard() {
+      const tbody = document.getElementById('leaderboard-body');
+      const q = (document.getElementById('wallet-filter').value || '').trim().toLowerCase();
+      const filtered = q
+        ? latestLeaders.filter((m) => (m.wallet || '').toLowerCase().includes(q) || (m.hardware || '').toLowerCase().includes(q))
+        : latestLeaders;
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 px-4 text-center text-zinc-500">${
+          latestLeaders.length ? 'No matching miners found.' : 'No miners recorded yet — run worker_node.py to claim Rank #1!'
+        }</td></tr>`;
+        return;
       }
 
-      // 2. Direct Solana Devnet RPC Query
+      tbody.innerHTML = filtered.map((m) => {
+        const badge = m.online
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">ONLINE</span>'
+          : '<span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px]">IDLE</span>';
+        return `
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3 px-4 font-bold text-white">#${m.rank}</td>
+            <td class="py-3 px-4">${badge}</td>
+            <td class="py-3 px-4 text-emerald-300" title="${escapeHtml(m.wallet)}">${escapeHtml(m.wallet_short)}</td>
+            <td class="py-3 px-4 text-zinc-300">${escapeHtml(m.hardware)}</td>
+            <td class="py-3 px-4 text-cyan-400">${escapeHtml(m.engine_mode)}</td>
+            <td class="py-3 px-4 text-zinc-300">${Number(m.tflops || 0).toFixed(3)}</td>
+            <td class="py-3 px-4 text-zinc-400">${Number(m.epochs || 0)}</td>
+            <td class="py-3 px-4 text-right font-bold text-emerald-400">${Number(m.mined || 0).toFixed(4)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function syncLiveTelemetry() {
+      let gotTelemetry = false;
       try {
-        const res = await fetch("https://api.devnet.solana.com", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getSlot" })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.result) {
-            document.getElementById('block-height').innerText = "#" + data.result.toLocaleString();
-          }
+        const [telRes, lbRes] = await Promise.all([
+          fetch(`${API_BASE}/api/telemetry`, { signal: AbortSignal.timeout(5000) }),
+          fetch(`${API_BASE}/api/nodes/leaderboard`, { signal: AbortSignal.timeout(5000) })
+        ]);
+
+        if (telRes.ok) {
+          const data = await telRes.json();
+          gotTelemetry = true;
+          if (data.solana_slot) document.getElementById('block-height').innerText = data.solana_slot;
+          document.getElementById('node-count').innerText = (data.active_gpu_nodes ?? 0).toLocaleString();
+          document.getElementById('stat-nodes').innerText = (data.active_gpu_nodes ?? 0).toLocaleString();
+          document.getElementById('stat-registered').innerText = `${(data.registered_miners ?? 0).toLocaleString()} registered wallets`;
+          document.getElementById('mesh-compute').innerText = `${Number(data.mesh_compute_tflops || 0).toFixed(2)} TFLOPS`;
+          document.getElementById('stat-tflops').innerText = Number(data.mesh_compute_tflops || 0).toFixed(2);
+          document.getElementById('stat-points').innerText = Number(data.total_mined_rewards || 0).toFixed(4);
+          document.getElementById('stat-epochs').innerText = `${(data.total_epochs ?? 0).toLocaleString()} verified epochs`;
+          if (data.devnet_supply) document.getElementById('stat-supply').innerText = data.devnet_supply;
+        }
+
+        if (lbRes.ok) {
+          const lb = await lbRes.json();
+          latestLeaders = lb.leaders || [];
+          renderLeaderboard();
         }
       } catch (e) {
-        // Silently keep static fallback
+        // Fallback to direct Solana Devnet RPC below
+      }
+
+      if (!gotTelemetry) {
+        try {
+          const res = await fetch("https://api.devnet.solana.com", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getSlot" })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.result) {
+              document.getElementById('block-height').innerText = "#" + data.result.toLocaleString();
+            }
+          }
+        } catch (e) {}
       }
     }
 
     syncLiveTelemetry();
-    setInterval(syncLiveTelemetry, 4000);
+    setInterval(syncLiveTelemetry, 6000);
 
-    // Node Simulator State
+    // Browser UI Preview Simulator State (strictly local preview)
     let isRunning = false;
     let minedTotal = 0.0;
     let intervalId = null;
@@ -531,24 +620,24 @@
 
       if (!isRunning) {
         isRunning = true;
-        btnText.innerText = "Stop Node";
-        btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-400');
-        btn.classList.add('bg-rose-500', 'hover:bg-rose-400');
-        hashSpeed.innerText = "42.8 MH/s";
+        btnText.innerText = "Stop Preview";
+        btn.classList.remove('bg-zinc-800', 'hover:bg-zinc-700');
+        btn.classList.add('bg-rose-600', 'hover:bg-rose-500');
+        hashSpeed.innerText = "UI Demo Mode";
 
-        const models = ['DeepSeek-R1-671B', 'Qwen-2.5-Coder', 'Llama-3.3-70B'];
+        const tasks = ['MatMul 512x512 (Preview)', 'Ollama 8B Shard (Preview)', 'PoI Hash Check (Preview)'];
 
         intervalId = setInterval(() => {
-          const m = models[Math.floor(Math.random() * models.length)];
-          const reward = (Math.random() * 0.035 + 0.015);
+          const t = tasks[Math.floor(Math.random() * tasks.length)];
+          const reward = 0.0085;
           minedTotal += reward;
-          document.getElementById('mined-balance').innerText = minedTotal.toFixed(4) + " $DEAI";
+          document.getElementById('mined-balance').innerText = minedTotal.toFixed(4) + " demo";
 
           const line = document.createElement('div');
           const time = new Date().toLocaleTimeString();
           const hash = "0x" + Math.random().toString(16).substring(2, 12) + "...";
           line.className = "flex items-center justify-between py-0.5 text-zinc-300";
-          line.innerHTML = `<span>[${time}] Computed shard <strong>${m}</strong> (${hash})</span> <span class="text-emerald-400 font-bold">+${reward.toFixed(4)} $DEAI</span>`;
+          line.innerHTML = `<span>[${time}] [PREVIEW] ${t} (${hash})</span> <span class="text-amber-400 font-bold">+${reward.toFixed(4)} demo</span>`;
           term.appendChild(line);
           term.scrollTop = term.scrollHeight;
         }, 1600);
@@ -556,14 +645,14 @@
       } else {
         isRunning = false;
         clearInterval(intervalId);
-        btnText.innerText = "Start Mining Node";
-        btn.classList.remove('bg-rose-500', 'hover:bg-rose-400');
-        btn.classList.add('bg-emerald-500', 'hover:bg-emerald-400');
-        hashSpeed.innerText = "0.0 MH/s";
+        btnText.innerText = "Preview Node UI";
+        btn.classList.remove('bg-rose-600', 'hover:bg-rose-500');
+        btn.classList.add('bg-zinc-800', 'hover:bg-zinc-700');
+        hashSpeed.innerText = "Idle";
 
         const line = document.createElement('div');
         line.className = "text-amber-400 py-1";
-        line.innerText = "[!] Node paused. Total rewards credited to local signer vault.";
+        line.innerText = "[!] UI Preview stopped. Use worker_node.py for real Testnet points.";
         term.appendChild(line);
         term.scrollTop = term.scrollHeight;
       }

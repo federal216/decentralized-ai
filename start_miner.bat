@@ -1,11 +1,11 @@
 @echo off
-title DecentralizedAI ($DEAI) - GPU Worker Node
+title DecentralizedAI ($DEAI) - Compute Worker Node
 color 0A
 cls
 
 echo ===============================================================================
-echo       DECENTRALIZED AI ($DEAI) - EDGE GPU WORKER NODE LAUNCHER
-echo          Sovereign DePIN Neural Compute Mesh on Solana Devnet
+echo       DECENTRALIZED AI ($DEAI) - TESTNET COMPUTE WORKER LAUNCHER
+echo          Live Testnet Ledger Sync + Real Local Hardware Compute
 echo ===============================================================================
 echo.
 
@@ -20,17 +20,17 @@ if %errorlevel% neq 0 (
 )
 
 :: Prompt Wallet Address
-echo [INFO] Enter your Solana Wallet Address to receive $DEAI mining rewards.
-set /p WALLET="Solana Wallet (or press Enter for demo wallet): "
+echo [INFO] Enter your Solana Base58 Wallet Address to record Testnet points.
+set /p WALLET="Solana Wallet (or press Enter for Devnet demo wallet): "
 
 if "%WALLET%"=="" (
     set WALLET=44tR4526AbfPED9Zrc7oT2hM5W4ARqTWmHMAAJmAhvb7
 )
 
 echo.
-echo [*] Starting Worker Node with Wallet: %WALLET%
-echo [*] Connecting to Solana Devnet RPC...
-echo [*] Press Ctrl+C at any time to pause mining.
+echo [*] Starting Worker Node for Wallet: %WALLET%
+echo [*] Syncing live telemetry with https://decentralized-ai-beta.vercel.app
+echo [*] Press Ctrl+C at any time to pause.
 echo.
 
 python scripts\worker_node.py --wallet %WALLET% --network devnet

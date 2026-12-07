@@ -1,25 +1,26 @@
 """
-DecentralizedAI ($DEAI) - Central Mesh Telemetry & Coordination Backend
-FastAPI High-Performance Engine with Live Solana Devnet RPC Integration
+DecentralizedAI ($DEAI) - Local Mesh Telemetry & Coordination Backend
+FastAPI Engine with Live Solana Devnet RPC Integration (Zero Fake Metrics)
 """
 
 import os
+import re
 import time
 import json
+import hashlib
 import urllib.request
-from typing import Dict, List, Optional
-from datetime import datetime
+from typing import Dict
+from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 app = FastAPI(
-    title="DecentralizedAI Mesh Telemetry API",
-    description="Decentralized GPU Compute Coordination & Proof-of-Inference Gateway",
-    version="2.0.0"
+    title="DecentralizedAI Mesh Telemetry API (Local)",
+    description="Decentralized GPU/CPU Compute Coordination & Proof-of-Inference Gateway",
+    version="2.1.0"
 )
 
-# Enable CORS for local dev and GitHub Pages
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -28,27 +29,37 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# In-memory mesh registry
 ACTIVE_NODES: Dict[str, dict] = {}
-TOTAL_MINED_REWARDS: float = 1248.56
 SOLANA_DEVNET_RPC = "https://api.devnet.solana.com"
 TOKEN_MINT = "9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh"
+WALLET_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
+ONLINE_WINDOW_SEC = 120
+
 
 class NodeRegistration(BaseModel):
     wallet: str
     hardware: str
-    vram_gb: float
-    cuda: bool
+    vram_gb: float = 0.0
+    cuda: bool = False
+    engine_mode: str = "Tensor Matrix Compute"
+
 
 class NodeHeartbeat(BaseModel):
-    node_id: str
+    node_id: str = ""
     wallet: str
     tflops: float
     job_id: str
     poi_hash: str
     reward: float
+    hardware: str = "Compute Node"
+    engine_mode: str = "Tensor Matrix Compute"
+    vram_gb: float = 0.0
+    cuda: bool = False
 
-def fetch_live_solana_slot() -> str:
+
+def fetch_live_solana_info():
+    slot = None
+    supply_ui = "1,000,000"
     try:
         req = urllib.request.Request(
             SOLANA_DEVNET_RPC,
@@ -57,9 +68,27 @@ def fetch_live_solana_slot() -> str:
         )
         with urllib.request.urlopen(req, timeout=3) as resp:
             data = json.loads(resp.read().decode())
-            return str(data.get("result", "524982100"))
+            if isinstance(data.get("result"), int):
+                slot = data["result"]
     except Exception:
-        return "524982100"
+        pass
+
+    try:
+        req = urllib.request.Request(
+            SOLANA_DEVNET_RPC,
+            data=json.dumps({"jsonrpc": "2.0", "id": 2, "method": "getTokenSupply", "params": [TOKEN_MINT]}).encode(),
+            headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            data = json.loads(resp.read().decode())
+            ui_val = data.get("result", {}).get("value", {}).get("uiAmount")
+            if ui_val is not None:
+                supply_ui = f"{int(ui_val):,}"
+    except Exception:
+        pass
+
+    return slot, supply_ui
+
 
 @app.get("/")
 def root():
@@ -67,91 +96,162 @@ def root():
         "protocol": "DecentralizedAI ($DEAI)",
         "network": "Solana Devnet",
         "mint": TOKEN_MINT,
-        "status": "ONLINE",
-        "timestamp": datetime.now().isoformat()
+        "status": "DEVNET PROTOTYPE ACTIVE",
+        "timestamp": datetime.now(timezone.utc).isoformat()
     }
+
 
 @app.get("/api/telemetry")
 def get_telemetry():
-    # Cleanup inactive nodes (> 30s)
     now = time.time()
-    stale_keys = [k for k, v in ACTIVE_NODES.items() if now - v["last_seen"] > 30]
-    for k in stale_keys:
-        del ACTIVE_NODES[k]
+    active = [n for n in ACTIVE_NODES.values() if now - n["last_seen_ts"] <= ONLINE_WINDOW_SEC]
+    slot, supply_ui = fetch_live_solana_info()
 
-    live_slot = fetch_live_solana_slot()
-    base_nodes = max(len(ACTIVE_NODES), 1) + 1480 # baseline global simulated + local real
-    total_tflops = round(sum(n.get("tflops", 28.5) for n in ACTIVE_NODES.values()) + 84.6, 1)
+    total_tflops = round(sum(n.get("tflops", 0.0) for n in active), 2)
+    total_rewards = round(sum(n.get("total_reward", 0.0) for n in ACTIVE_NODES.values()), 4)
+    total_epochs = sum(n.get("epochs", 0) for n in ACTIVE_NODES.values())
 
     return {
-        "status": "MAINNET ACTIVE",
-        "solana_slot": f"#{live_slot}",
+        "protocol": "DecentralizedAI ($DEAI)",
+        "status": "DEVNET PROTOTYPE ACTIVE",
+        "network": "devnet",
+        "persistence": "local-memory",
+        "solana_slot": f"#{slot:,}" if slot is not None else None,
+        "solana_slot_raw": slot,
         "token_mint": TOKEN_MINT,
-        "active_gpu_nodes": base_nodes,
+        "devnet_supply": supply_ui,
+        "active_gpu_nodes": len(active),
+        "registered_miners": len(ACTIVE_NODES),
         "mesh_compute_tflops": total_tflops,
-        "connected_local_workers": len(ACTIVE_NODES),
-        "total_mined_rewards": round(TOTAL_MINED_REWARDS, 4),
+        "total_mined_rewards": total_rewards,
+        "total_epochs": total_epochs,
         "hard_supply_cap": "1,000,000 $DEAI",
-        "founder_vesting": "500,000 $DEAI (1-Yr Cliff + 10%/Yr)",
-        "timestamp": datetime.now().isoformat()
+        "timestamp": datetime.now(timezone.utc).isoformat()
     }
+
 
 @app.post("/api/nodes/register")
 def register_node(data: NodeRegistration):
-    node_id = f"node_{abs(hash(data.wallet + str(time.time()))) % 1000000:06d}"
-    ACTIVE_NODES[node_id] = {
-        "node_id": node_id,
-        "wallet": data.wallet,
-        "hardware": data.hardware,
-        "vram_gb": data.vram_gb,
-        "cuda": data.cuda,
-        "tflops": 24.5,
-        "last_seen": time.time(),
-        "total_reward": 0.0
-    }
+    wallet = data.wallet.strip()
+    if not WALLET_RE.match(wallet):
+        raise HTTPException(status_code=400, detail="Invalid Solana Base58 wallet address.")
+
+    node_id = "0x" + hashlib.sha256(wallet.encode()).hexdigest()[:16].upper()
+    existing = ACTIVE_NODES.get(wallet)
+    now_ts = time.time()
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    if existing:
+        existing["hardware"] = data.hardware[:96]
+        existing["engine_mode"] = data.engine_mode[:64]
+        existing["vram_gb"] = round(max(0.0, min(1024.0, data.vram_gb)), 2)
+        existing["cuda"] = bool(data.cuda)
+        existing["last_seen_ts"] = now_ts
+        existing["last_seen"] = now_iso
+    else:
+        ACTIVE_NODES[wallet] = {
+            "wallet": wallet,
+            "node_id": node_id,
+            "hardware": data.hardware[:96],
+            "engine_mode": data.engine_mode[:64],
+            "vram_gb": round(max(0.0, min(1024.0, data.vram_gb)), 2),
+            "cuda": bool(data.cuda),
+            "tflops": 0.0,
+            "total_reward": 0.0,
+            "epochs": 0,
+            "last_poi_hash": None,
+            "last_seen_ts": now_ts,
+            "last_seen": now_iso,
+        }
+
+    rec = ACTIVE_NODES[wallet]
     return {
         "success": True,
         "node_id": node_id,
-        "sharded_model": "DeepSeek-R1-671B",
-        "allocated_layers": "18-32",
-        "message": "Node successfully allocated to DecentralizedAI Neural Mesh"
+        "wallet": wallet,
+        "existing_rewards": round(rec["total_reward"], 4),
+        "epochs": rec["epochs"],
+        "message": "Node registered on local DecentralizedAI Testnet Ledger"
     }
+
 
 @app.post("/api/nodes/heartbeat")
 def heartbeat(data: NodeHeartbeat):
-    global TOTAL_MINED_REWARDS
-    TOTAL_MINED_REWARDS += data.reward
-    
-    if data.node_id in ACTIVE_NODES:
-        ACTIVE_NODES[data.node_id]["last_seen"] = time.time()
-        ACTIVE_NODES[data.node_id]["tflops"] = data.tflops
-        ACTIVE_NODES[data.node_id]["total_reward"] += data.reward
-    else:
-        ACTIVE_NODES[data.node_id] = {
-            "node_id": data.node_id,
-            "wallet": data.wallet,
-            "hardware": "NVIDIA RTX Worker",
-            "vram_gb": 12.0,
-            "cuda": True,
-            "tflops": data.tflops,
-            "last_seen": time.time(),
-            "total_reward": data.reward
+    wallet = data.wallet.strip()
+    if not WALLET_RE.match(wallet):
+        raise HTTPException(status_code=400, detail="Invalid Solana Base58 wallet address.")
+    if len(data.poi_hash.strip()) < 8:
+        raise HTTPException(status_code=400, detail="Invalid poi_hash proof.")
+
+    now_ts = time.time()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    reward = round(max(0.0001, min(0.05, float(data.reward))), 4)
+    tflops = round(max(0.0, min(500.0, float(data.tflops))), 3)
+
+    rec = ACTIVE_NODES.get(wallet)
+    if rec and rec.get("last_poi_hash") == data.poi_hash:
+        return {"status": "DUPLICATE_PROOF", "wallet": wallet, "total_reward": round(rec["total_reward"], 4)}
+
+    if not rec:
+        node_id = "0x" + hashlib.sha256(wallet.encode()).hexdigest()[:16].upper()
+        rec = {
+            "wallet": wallet,
+            "node_id": node_id,
+            "hardware": data.hardware[:96],
+            "engine_mode": data.engine_mode[:64],
+            "vram_gb": round(max(0.0, min(1024.0, data.vram_gb)), 2),
+            "cuda": bool(data.cuda),
+            "tflops": tflops,
+            "total_reward": 0.0,
+            "epochs": 0,
+            "last_poi_hash": None,
+            "last_seen_ts": now_ts,
+            "last_seen": now_iso,
         }
+        ACTIVE_NODES[wallet] = rec
+
+    rec["total_reward"] = round(rec["total_reward"] + reward, 4)
+    rec["epochs"] += 1
+    rec["tflops"] = tflops
+    rec["hardware"] = data.hardware[:96]
+    rec["engine_mode"] = data.engine_mode[:64]
+    rec["last_poi_hash"] = data.poi_hash
+    rec["last_seen_ts"] = now_ts
+    rec["last_seen"] = now_iso
+
     return {
         "status": "ACK",
-        "accepted_poi_hash": data.poi_hash,
-        "total_network_mined": round(TOTAL_MINED_REWARDS, 4)
+        "wallet": wallet,
+        "node_id": rec["node_id"],
+        "accepted_reward": reward,
+        "total_reward": rec["total_reward"],
+        "epochs": rec["epochs"],
+        "accepted_poi_hash": data.poi_hash
     }
+
 
 @app.get("/api/nodes/leaderboard")
 def get_leaderboard():
-    sample_leaders = [
-        {"rank": 1, "wallet": "7xKX...9q2L", "gpu": "RTX 4090", "tflops": 82.4, "mined": 248.50},
-        {"rank": 2, "wallet": "3mP9...K4vX", "gpu": "RTX 4080", "tflops": 58.2, "mined": 194.10},
-        {"rank": 3, "wallet": "44tR...hvb7", "gpu": "RTX 3060", "tflops": 24.8, "mined": round(TOTAL_MINED_REWARDS, 2)},
-        {"rank": 4, "wallet": "9wB2...11mZ", "gpu": "A100 SXM", "tflops": 156.0, "mined": 420.80},
-    ]
-    return sample_leaders
+    now = time.time()
+    sorted_nodes = sorted(ACTIVE_NODES.values(), key=lambda x: x.get("total_reward", 0.0), reverse=True)[:50]
+    leaders = []
+    for idx, m in enumerate(sorted_nodes, 1):
+        w = m["wallet"]
+        leaders.append({
+            "rank": idx,
+            "wallet": w,
+            "wallet_short": f"{w[:4]}...{w[-4:]}",
+            "node_id": m["node_id"],
+            "hardware": m["hardware"],
+            "engine_mode": m["engine_mode"],
+            "tflops": round(m.get("tflops", 0.0), 3),
+            "mined": round(m.get("total_reward", 0.0), 4),
+            "epochs": m.get("epochs", 0),
+            "online": (now - m["last_seen_ts"]) <= ONLINE_WINDOW_SEC,
+            "last_seen": m["last_seen"],
+        })
+    return {"count": len(leaders), "leaders": leaders}
+
 
 if __name__ == "__main__":
     import uvicorn

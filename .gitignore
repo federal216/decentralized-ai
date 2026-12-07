@@ -5,5 +5,9 @@ devnet_wallet.json
 mined_ledger.json
 devnet_config.json
 .env
+.vercel/
 __pycache__/
 *.pyc
+
+.vercel
+.env*
