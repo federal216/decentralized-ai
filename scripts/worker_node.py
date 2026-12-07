@@ -12,6 +12,7 @@ import re
 import time
 import math
 import json
+import socket
 import hashlib
 import argparse
 import platform
@@ -19,6 +20,16 @@ import subprocess
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
+
+_orig_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+    res = _orig_getaddrinfo(host, port, family, type, proto, flags)
+    return sorted(res, key=lambda item: 0 if item[0] == socket.AF_INET else 1)
+
+
+socket.getaddrinfo = _ipv4_first_getaddrinfo
 
 # Enforce UTF-8 on Windows consoles
 try:
