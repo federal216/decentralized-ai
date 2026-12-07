@@ -2,8 +2,17 @@
   "name": "DecentralizedAI",
   "symbol": "DEAI",
   "description": "The sovereign DePIN neural compute mesh. Scaling open-source LLM inference across distributed consumer GPUs (RTX 3060/4090). Proof-of-Inference (PoI) consensus. Ultra-scarce 1,000,000 max supply with 500,000 timelocked founder reserve.",
-  "image": "decentralized_ai_logo.png",
+  "image": "https://federal216.github.io/decentralized-ai/decentralized_ai_logo.png",
   "external_url": "https://federal216.github.io/decentralized-ai/",
+  "properties": {
+    "files": [
+      {
+        "uri": "https://federal216.github.io/decentralized-ai/decentralized_ai_logo.png",
+        "type": "image/png"
+      }
+    ],
+    "category": "image"
+  },
   "attributes": [
     { "trait_type": "Sector", "value": "DePIN & Distributed AI" },
     { "trait_type": "Consensus", "value": "Proof-of-Inference (PoI)" },

@@ -57,5 +57,5 @@ Total Max Supply: 1,000,000 $DEAI (Non-mintable, Solana SPL)
 
 ## 4. Official Architecture & Verification
 * **Portal:** https://federal216.github.io/decentralized-ai/
-* **GitHub Repository (Private Engine):** https://github.com/federal216/decentralized-ai
+* **GitHub Repository (Open-Source Engine):** https://github.com/federal216/decentralized-ai
 * **Trading Pair:** $DEAI / SOL (Raydium, Pump.fun, Jupiter)

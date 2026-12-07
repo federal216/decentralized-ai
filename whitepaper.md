@@ -1,7 +1,7 @@
 # DecentralizedAI ($DEAI) — Master Protocol Whitepaper
 ### Autonomous Peer-to-Peer Neural Compute Mesh & DePIN Inference Engine
 **Document Version:** 2.0.0 (Mainnet Architecture Specification)  
-**Smart Contract Architecture:** Solana SPL / Base EVM  
+**Smart Contract Architecture:** Solana SPL Standard  
 **Ticker Symbol:** `$DEAI`  
 **Hard Max Supply:** 1,000,000 $DEAI (Strictly Finite, Non-Mintable)  
 **Founder & Treasury Reserve:** 500,000 $DEAI (50% Protocol Timelock)  
@@ -137,7 +137,7 @@ To establish an unassailable institutional standard of trust, eliminate any poss
 The remaining 500,000 $DEAI tokens enter circulation through strictly audited mathematical constraints:
 
 #### 1. Initial Liquidity Pool (150,000 $DEAI / 15%)
-* Deposited directly into the Raydium / Pump.fun / Uniswap liquidity pool alongside SOL/ETH.
+* Deposited directly into the Raydium / Pump.fun liquidity pool alongside SOL.
 * **100% of initial LP tokens are burned/locked** to guarantee permanent, un-ruggable trading depth.
 * **Zero Founder Pre-Sale:** The founder receives 0 liquid tokens at launch. 100% of day-one tradeable float is strictly community and LP owned.
 
