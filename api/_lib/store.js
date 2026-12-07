@@ -1,6 +1,6 @@
 const { put, list, get } = require('@vercel/blob');
 
-const TOKEN_MINT = '9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh';
+const TOKEN_MINT = 'HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL';
 const SOLANA_DEVNET_RPC = 'https://api.devnet.solana.com';
 const BASE58_WALLET_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const ONLINE_WINDOW_MS = 120 * 1000;

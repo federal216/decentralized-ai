@@ -31,7 +31,7 @@ app.add_middleware(
 
 ACTIVE_NODES: Dict[str, dict] = {}
 SOLANA_DEVNET_RPC = "https://api.devnet.solana.com"
-TOKEN_MINT = "9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh"
+TOKEN_MINT = "HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL"
 WALLET_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
 ONLINE_WINDOW_SEC = 120
 

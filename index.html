@@ -162,7 +162,7 @@
     <div class="max-w-xl mx-auto p-3.5 rounded-2xl bg-zinc-900/70 border border-white/10 flex items-center justify-between gap-3 font-mono text-xs shadow-xl">
       <div class="flex items-center gap-2 overflow-hidden text-zinc-400">
         <span class="text-emerald-400 font-bold shrink-0">CA (Devnet):</span>
-        <a href="https://explorer.solana.com/address/9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh?cluster=devnet" target="_blank" id="ca-text" class="truncate text-zinc-300 hover:text-emerald-400 underline decoration-dotted transition-colors">9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh</a>
+        <a href="https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet" target="_blank" id="ca-text" class="truncate text-zinc-300 hover:text-emerald-400 underline decoration-dotted transition-colors">HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL</a>
       </div>
       <button onclick="copyCA()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-400 hover:text-emerald-300 border border-white/10 text-[11px] font-bold shrink-0 flex items-center gap-1 transition-all">
         <i data-lucide="copy" class="w-3.5 h-3.5"></i>
@@ -192,7 +192,7 @@
       <div class="p-6 rounded-2xl bg-[#0D111A] border border-white/5 text-center">
         <div class="text-3xl font-extrabold text-violet-400 font-mono mb-1" id="stat-supply">1,000,000</div>
         <div class="text-xs text-zinc-400 font-semibold">Devnet Max Supply ($DEAI)</div>
-        <div class="text-[10px] text-zinc-500 font-mono mt-1">Mint authority revoked</div>
+        <div class="text-[10px] text-zinc-500 font-mono mt-1">Mint &amp; Freeze revoked</div>
       </div>
     </div>
   </section>
@@ -434,7 +434,7 @@
     <div class="flex flex-wrap items-center justify-center gap-6 text-sm font-semibold text-zinc-400">
       <button onclick="openTestnetModal()" class="hover:text-emerald-400 transition-colors">Testnet Portal</button>
       <a href="#leaderboard" class="hover:text-emerald-400 transition-colors">Leaderboard</a>
-      <a href="https://explorer.solana.com/address/9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh?cluster=devnet" target="_blank" class="hover:text-cyan-400 transition-colors">Solana Explorer</a>
+      <a href="https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet" target="_blank" class="hover:text-cyan-400 transition-colors">Solana Explorer</a>
       <a href="https://github.com/federal216/decentralized-ai" target="_blank" class="hover:text-white transition-colors">GitHub Repository</a>
       <a href="whitepaper.html" class="text-emerald-400 hover:underline">Whitepaper v2.0</a>
       <a href="https://x.com/ibrahimkarakoc_" target="_blank" class="text-cyan-400 hover:underline">X (@ibrahimkarakoc_)</a>
@@ -450,9 +450,9 @@
   </footer>
 
   <!-- Testnet / Token Modal -->
-  <div id="testnet-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+  <div id="testnet-modal" onclick="if (event.target === this) closeTestnetModal()" class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 hidden">
     <div class="bg-zinc-950 border border-emerald-500/40 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
-      <button onclick="closeTestnetModal()" class="absolute top-5 right-5 text-zinc-400 hover:text-white text-lg font-bold">✕</button>
+      <button onclick="closeTestnetModal()" aria-label="Close modal" class="absolute top-5 right-5 text-zinc-400 hover:text-white text-lg font-bold">✕</button>
 
       <div class="flex items-center gap-3 mb-4">
         <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -465,16 +465,16 @@
       </div>
 
       <p class="text-xs text-zinc-300 leading-relaxed mb-4">
-        DecentralizedAI ($DEAI) is currently running on <strong>Solana Devnet</strong> as an open-source prototype. The Devnet SPL token has a capped 1,000,000 supply (mint authority revoked). Running <code class="text-emerald-400">worker_node.py</code> records your wallet &amp; measured compute points to our live Testnet leaderboard.
+        DecentralizedAI ($DEAI) is currently running on <strong>Solana Devnet</strong> as an open-source prototype. The Devnet SPL token has Metaplex symbol/logo metadata attached and a capped 1,000,000 supply (mint &amp; freeze authorities revoked). Running <code class="text-emerald-400">worker_node.py</code> records your wallet &amp; measured compute points to our live Testnet leaderboard.
       </p>
 
       <div class="p-3 bg-zinc-900/90 rounded-xl border border-white/10 mb-5 font-mono text-xs">
         <div class="text-[10px] text-zinc-400 uppercase font-bold mb-1">Devnet Mint Contract Address:</div>
-        <div class="text-emerald-400 break-all select-all font-semibold">9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh</div>
+        <div class="text-emerald-400 break-all select-all font-semibold">HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL</div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
-        <a href="https://explorer.solana.com/address/9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh?cluster=devnet" target="_blank" class="p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-white font-bold text-center flex items-center justify-center gap-2 transition-all">
+        <a href="https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet" target="_blank" class="p-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-white font-bold text-center flex items-center justify-center gap-2 transition-all">
           <i data-lucide="external-link" class="w-4 h-4 text-emerald-400"></i>
           <span>Solana Explorer</span>
         </a>
@@ -507,6 +507,9 @@
     function closeTestnetModal() {
       document.getElementById('testnet-modal').classList.add('hidden');
     }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeTestnetModal();
+    });
 
     function copyCA() {
       const text = document.getElementById('ca-text').innerText;

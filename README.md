@@ -1,7 +1,7 @@
 # DecentralizedAI ($DEAI) — Open-Source DePIN Testnet Prototype
 
-[![Solana Devnet](https://img.shields.io/badge/Solana-Devnet%20Verified-14F195?logo=solana&logoColor=white)](https://explorer.solana.com/address/9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh?cluster=devnet)
-[![Total Supply](https://img.shields.io/badge/Max%20Supply-1%2C000%2C000%20%24DEAI-00f2fe)](https://explorer.solana.com/address/9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh?cluster=devnet)
+[![Solana Devnet](https://img.shields.io/badge/Solana-Devnet%20Verified-14F195?logo=solana&logoColor=white)](https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet)
+[![Total Supply](https://img.shields.io/badge/Max%20Supply-1%2C000%2C000%20%24DEAI-00f2fe)](https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet)
 [![Live API](https://img.shields.io/badge/Testnet%20API-Vercel%20Live-black?logo=vercel)](https://decentralized-ai-beta.vercel.app/api/telemetry)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -49,8 +49,8 @@ python scripts/worker_node.py --wallet <YOUR_SOLANA_WALLET_ADDRESS>
 | **Token Name** | `DecentralizedAI` |
 | **Token Symbol** | `$DEAI` |
 | **Network** | Solana Devnet (SPL Standard — Testnet Only) |
-| **Devnet Mint Address** | [`9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh`](https://explorer.solana.com/address/9Q9PhpuEn1jx4CVPsGw4cbMPVcAopBJq9KjaVzALx7Rh?cluster=devnet) |
-| **Hard Max Supply** | `1,000,000 $DEAI` (Mint Authority Revoked) |
+| **Devnet Mint Address** | [`HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL`](https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet) |
+| **Hard Max Supply** | `1,000,000 $DEAI` (Mint & Freeze Authority Revoked) |
 | **Decimals** | 9 |
 
 ---

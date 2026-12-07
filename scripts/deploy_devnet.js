@@ -3,7 +3,9 @@ const {
     Keypair,
     PublicKey,
     LAMPORTS_PER_SOL,
-    clusterApiUrl
+    clusterApiUrl,
+    Transaction,
+    sendAndConfirmTransaction
 } = require('@solana/web3.js');
 const {
     createMint,
@@ -12,11 +14,23 @@ const {
     setAuthority,
     AuthorityType
 } = require('@solana/spl-token');
+const { createUmi } = require('@metaplex-foundation/umi-bundle-defaults');
+const { createSignerFromKeypair, signerIdentity } = require('@metaplex-foundation/umi');
+const {
+    fromWeb3JsKeypair,
+    fromWeb3JsPublicKey,
+    toWeb3JsInstruction
+} = require('@metaplex-foundation/umi-web3js-adapters');
+const {
+    createMetadataAccountV3,
+    findMetadataPda
+} = require('@metaplex-foundation/mpl-token-metadata');
 const fs = require('fs');
 const path = require('path');
 
 const WALLET_PATH = path.join(__dirname, 'devnet_keypair.json');
 const CONFIG_PATH = path.join(__dirname, '..', 'devnet_config.json');
+const METADATA_URI = 'https://federal216.github.io/decentralized-ai/token_metadata.json';
 
 // Parse CLI args
 const args = process.argv.slice(2);
@@ -103,7 +117,41 @@ async function main() {
     );
     console.log('\x1b[32m[✔] 1,000,000 $DEAI Minted Successfully!\x1b[0m');
 
-    // 6. Revoke Mint Authority to lock supply forever
+    // 6. Attach Metaplex Token Metadata BEFORE revoking Mint Authority
+    console.log('\x1b[36m[*] Attaching Metaplex Token Metadata (DecentralizedAI / $DEAI)...\x1b[0m');
+    const rpcUrl = clusterApiUrl('devnet');
+    const umi = createUmi(rpcUrl);
+    const umiSigner = createSignerFromKeypair(umi, fromWeb3JsKeypair(payer));
+    umi.use(signerIdentity(umiSigner));
+    const umiMint = fromWeb3JsPublicKey(mint);
+    const metadataPda = findMetadataPda(umi, { mint: umiMint });
+    const metadataBuilder = createMetadataAccountV3(umi, {
+        metadata: metadataPda,
+        mint: umiMint,
+        mintAuthority: umiSigner,
+        payer: umiSigner,
+        updateAuthority: umiSigner.publicKey,
+        data: {
+            name: 'DecentralizedAI',
+            symbol: 'DEAI',
+            uri: METADATA_URI,
+            sellerFeeBasisPoints: 0,
+            creators: null,
+            collection: null,
+            uses: null,
+        },
+        isMutable: true,
+        collectionDetails: null,
+    });
+    const metadataTx = new Transaction().add(
+        ...metadataBuilder.getInstructions().map(toWeb3JsInstruction)
+    );
+    const metadataSig = await sendAndConfirmTransaction(connection, metadataTx, [payer], {
+        commitment: 'confirmed'
+    });
+    console.log(`\x1b[32m[✔] Metaplex Metadata Attached! PDA:\x1b[0m ${metadataPda[0]} (tx: ${metadataSig})`);
+
+    // 7. Revoke Mint Authority & Freeze Authority AFTER metadata is attached
     console.log('\x1b[36m[*] Revoking Mint Authority (Enforcing 1,000,000 Hard Cap)...\x1b[0m');
     await setAuthority(
         connection,
@@ -115,15 +163,32 @@ async function main() {
     );
     console.log('\x1b[32m[✔] Mint Authority Revoked! Supply is permanently capped at 1,000,000.\x1b[0m');
 
+    console.log('\x1b[36m[*] Revoking Freeze Authority...\x1b[0m');
+    await setAuthority(
+        connection,
+        payer,
+        mint,
+        payer.publicKey,
+        AuthorityType.FreezeAccount,
+        null
+    );
+    console.log('\x1b[32m[✔] Freeze Authority Revoked!\x1b[0m');
+
     // Save configuration
     const config = {
         network: "devnet",
-        rpc_url: "https://api.devnet.solana.com",
+        rpc_url: rpcUrl,
+        name: "DecentralizedAI",
+        symbol: "DEAI",
         mint_address: mint.toBase58(),
+        metadata_pda: String(metadataPda[0]),
+        metadata_uri: METADATA_URI,
         recipient_wallet: recipientPubkey.toBase58(),
         token_account: tokenAccount.address.toBase58(),
         decimals: 9,
         max_supply: "1,000,000",
+        mint_authority: null,
+        freeze_authority: null,
         explorer_url: `https://explorer.solana.com/address/${mint.toBase58()}?cluster=devnet`,
         created_at: new Date().toISOString()
     };

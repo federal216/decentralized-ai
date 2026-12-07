@@ -4,5 +4,11 @@
     "@solana/web3.js": "^1.99.0",
     "@vercel/blob": "^2.9.0",
     "bs58": "^6.0.0"
+  },
+  "devDependencies": {
+    "@metaplex-foundation/mpl-token-metadata": "^4.0.0",
+    "@metaplex-foundation/umi": "^1.6.0",
+    "@metaplex-foundation/umi-bundle-defaults": "^1.6.0",
+    "@metaplex-foundation/umi-web3js-adapters": "^1.6.0"
   }
 }
