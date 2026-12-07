@@ -2,6 +2,7 @@ const {
   TOKEN_MINT,
   MONTHLY_POOL_BUDGET,
   setCors,
+  setEdgeCache,
   isValidSolanaWallet,
   listAllMiners,
   listPayoutBatches,
@@ -13,6 +14,7 @@ module.exports = async (req, res) => {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
+  setEdgeCache(res, 30, 60);
 
   try {
     const [miners, batches] = await Promise.all([

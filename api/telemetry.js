@@ -2,8 +2,9 @@ const {
   TOKEN_MINT,
   ONLINE_WINDOW_MS,
   MONTHLY_POOL_BUDGET,
-  hasBlobCredentials,
+  getPersistenceMode,
   setCors,
+  setEdgeCache,
   listAllMiners,
   fetchSolanaDevnetInfo,
   getNextFirstOfMonthIso
@@ -13,6 +14,7 @@ module.exports = async (req, res) => {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
+  setEdgeCache(res, 25, 60);
 
   try {
     const [miners, chain] = await Promise.all([
@@ -40,7 +42,7 @@ module.exports = async (req, res) => {
       protocol: 'DecentralizedAI ($DEAI)',
       status: 'DEVNET PROTOTYPE ACTIVE',
       network: 'devnet',
-      persistence: hasBlobCredentials() ? 'vercel-blob' : 'memory',
+      persistence: getPersistenceMode(),
       solana_slot: chain.slot ? `#${chain.slot.toLocaleString('en-US')}` : null,
       solana_slot_raw: chain.slot,
       token_mint: TOKEN_MINT,

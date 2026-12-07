@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { put, list, get } = require('@vercel/blob');
+const { neon } = require('@neondatabase/serverless');
 
 const TOKEN_MINT = 'HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL';
 const SOLANA_MAINNET_RPC = process.env.SOLANA_MAINNET_RPC || 'https://api.mainnet-beta.solana.com';
@@ -60,7 +60,7 @@ function isOnEd25519Curve(bytes) {
 const ONLINE_WINDOW_MS = 120 * 1000;
 const HEARTBEAT_COOLDOWN_MS = 1500;
 const MAX_REWARD_PER_HEARTBEAT = 0.05;
-const CACHE_TTL_MS = 3500;
+const CACHE_TTL_MS = 4000;
 
 const MIN_VERIFY_LAMPORTS = 1_000_000; // 0.001 SOL
 const WALLET_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -74,19 +74,50 @@ const MONTHLY_POOL_BUDGET = Number(process.env.DEAI_MONTHLY_POOL || 10416);
 const memoryJsonStore = new Map();
 let cachedMiners = null;
 let cachedAt = 0;
+let sqlClient = null;
+let schemaReady = false;
+
+function getDatabaseUrl() {
+  return (process.env.DATABASE_URL || process.env.POSTGRES_URL || '').trim();
+}
+
+function getPersistenceMode() {
+  return getDatabaseUrl() ? 'neon-postgres' : 'memory';
+}
 
 function hasBlobCredentials() {
-  return Boolean(
-    process.env.BLOB_READ_WRITE_TOKEN ||
-    process.env.BLOB_STORE_ID ||
-    process.env.VERCEL_OIDC_TOKEN
-  );
+  return Boolean(getDatabaseUrl());
+}
+
+async function getSql() {
+  const url = getDatabaseUrl();
+  if (!url) return null;
+  if (!sqlClient) {
+    sqlClient = neon(url);
+  }
+  if (!schemaReady) {
+    await sqlClient.query(
+      'CREATE TABLE IF NOT EXISTS deai_kv (key TEXT PRIMARY KEY, prefix TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())'
+    );
+    await sqlClient.query(
+      'CREATE INDEX IF NOT EXISTS idx_deai_kv_prefix_updated ON deai_kv(prefix, updated_at DESC)'
+    );
+    schemaReady = true;
+  }
+  return sqlClient;
 }
 
 function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+}
+
+function setEdgeCache(res, sMaxAge = 25, staleWhileRevalidate = 60) {
+  res.setHeader(
+    'Cache-Control',
+    `public, s-maxage=${sMaxAge}, stale-while-revalidate=${staleWhileRevalidate}`
+  );
 }
 
 function isValidSolanaWallet(wallet) {
@@ -114,29 +145,18 @@ function clampNumber(val, min, max, fallback = 0) {
   return Math.min(max, Math.max(min, n));
 }
 
-async function streamToText(stream) {
-  const chunks = [];
-  for await (const chunk of stream) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk));
-  }
-  return Buffer.concat(chunks).toString('utf-8');
+function extractPrefix(pathname) {
+  const idx = pathname.indexOf('/');
+  return idx >= 0 ? pathname.slice(0, idx + 1) : '';
 }
 
 async function getJsonBlob(pathname) {
-  if (!hasBlobCredentials()) {
+  const sql = await getSql();
+  if (!sql) {
     return memoryJsonStore.get(pathname) || null;
   }
-  try {
-    const res = await get(pathname, { access: 'private', useCache: false });
-    if (!res || res.statusCode !== 200 || !res.stream) return null;
-    const raw = await streamToText(res.stream);
-    return JSON.parse(raw);
-  } catch (err) {
-    if (err && (err.name === 'BlobNotFoundError' || err.statusCode === 404)) {
-      return null;
-    }
-    throw err;
-  }
+  const rows = await sql.query('SELECT data FROM deai_kv WHERE key = $1 LIMIT 1', [pathname]);
+  return rows && rows.length ? rows[0].data : null;
 }
 
 async function putJsonBlob(pathname, payload) {
@@ -144,21 +164,21 @@ async function putJsonBlob(pathname, payload) {
     cachedMiners = null;
     cachedAt = 0;
   }
-  if (!hasBlobCredentials()) {
+  const sql = await getSql();
+  if (!sql) {
     memoryJsonStore.set(pathname, payload);
     return;
   }
-  await put(pathname, JSON.stringify(payload), {
-    access: 'private',
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: 'application/json',
-    cacheControlMaxAge: 60
-  });
+  const prefix = extractPrefix(pathname);
+  await sql.query(
+    'INSERT INTO deai_kv (key, prefix, data, updated_at) VALUES ($1, $2, $3::jsonb, NOW()) ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()',
+    [pathname, prefix, JSON.stringify(payload)]
+  );
 }
 
 async function listJsonBlobs(prefix, maxCount = 500) {
-  if (!hasBlobCredentials()) {
+  const sql = await getSql();
+  if (!sql) {
     const arr = [];
     for (const [k, v] of memoryJsonStore.entries()) {
       if (k.startsWith(prefix)) arr.push(v);
@@ -166,35 +186,11 @@ async function listJsonBlobs(prefix, maxCount = 500) {
     return arr.slice(0, maxCount);
   }
 
-  const allBlobs = [];
-  let cursor;
-  do {
-    const page = await list({ prefix, limit: 200, cursor });
-    allBlobs.push(...page.blobs);
-    cursor = page.hasMore ? page.cursor : undefined;
-  } while (cursor && allBlobs.length < maxCount);
-
-  const records = [];
-  const batchSize = 20;
-  for (let i = 0; i < allBlobs.length; i += batchSize) {
-    const slice = allBlobs.slice(i, i + batchSize);
-    const loaded = await Promise.all(
-      slice.map(async (b) => {
-        try {
-          const res = await get(b.pathname, { access: 'private', useCache: false });
-          if (!res || res.statusCode !== 200 || !res.stream) return null;
-          const text = await streamToText(res.stream);
-          return JSON.parse(text);
-        } catch {
-          return null;
-        }
-      })
-    );
-    for (const item of loaded) {
-      if (item) records.push(item);
-    }
-  }
-  return records;
+  const rows = await sql.query(
+    'SELECT data FROM deai_kv WHERE prefix = $1 ORDER BY updated_at DESC LIMIT $2',
+    [prefix, maxCount]
+  );
+  return (rows || []).map((r) => r.data).filter(Boolean);
 }
 
 async function getMinerRecord(wallet) {
@@ -519,8 +515,10 @@ module.exports = {
   MAX_REWARD_PER_HEARTBEAT,
   WALLET_VERIFY_TTL_MS,
   MONTHLY_POOL_BUDGET,
+  getPersistenceMode,
   hasBlobCredentials,
   setCors,
+  setEdgeCache,
   decodeBase58,
   isValidSolanaWallet,
   shortenWallet,

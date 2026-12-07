@@ -1,5 +1,6 @@
 const {
   setCors,
+  setEdgeCache,
   shortenWallet,
   isValidJobId,
   getJsonBlob,
@@ -42,6 +43,7 @@ module.exports = async (req, res) => {
   try {
     const query = req.query || {};
     if (query.recent === '1') {
+      setEdgeCache(res, 20, 40);
       const jobs = await listJsonBlobs('jobs/', 40);
       const completed = jobs
         .filter((j) => j && j.status === 'COMPLETED' && j.response)
@@ -52,6 +54,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ count: completed.length, jobs: completed });
     }
 
+    res.setHeader('Cache-Control', 'no-store');
     const id = typeof query.id === 'string' ? query.id.trim() : '';
     if (!isValidJobId(id)) {
       return res.status(400).json({ error: 'Invalid or missing job id.' });

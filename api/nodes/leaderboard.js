@@ -1,6 +1,7 @@
 const {
   ONLINE_WINDOW_MS,
   setCors,
+  setEdgeCache,
   shortenWallet,
   listAllMiners
 } = require('../_lib/store');
@@ -9,6 +10,7 @@ module.exports = async (req, res) => {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
+  setEdgeCache(res, 25, 60);
 
   try {
     const miners = await listAllMiners();

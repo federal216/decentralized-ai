@@ -288,7 +288,7 @@
       </div>
       <h2 class="text-3xl font-black text-white">Join the Open-Source Testnet</h2>
       <p class="text-sm text-zinc-400 max-w-2xl mx-auto mt-2">
-        Run <code class="text-emerald-400">scripts/worker_node.py</code> (or <code class="text-emerald-400">start_miner.bat</code> on Windows) with any Phantom/Solana wallet — no GPU, no SOL balance, and no email required. Runs on pure Python CPU on old laptops, or automatically accelerates with CUDA/NumPy/Ollama if present.
+        Run <code class="text-emerald-400">scripts/worker_node.py</code> (or <code class="text-emerald-400">start_miner.bat</code> on Windows) with any Phantom/Solana wallet — no GPU, no SOL balance, and no email required. Runs on pure Python CPU on old laptops, or automatically accelerates with CUDA/NumPy/Ollama if present, and syncs to our live Neon Postgres ledger.
       </p>
     </div>
 
@@ -360,7 +360,7 @@
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 font-mono text-xs font-bold mb-2 border border-emerald-500/20">
           <i data-lucide="database" class="w-3.5 h-3.5"></i>
-          <span>REAL-TIME PERSISTENT LEDGER (VERCEL BLOB)</span>
+          <span>REAL-TIME PERSISTENT LEDGER (NEON POSTGRES + EDGE CACHE)</span>
         </div>
         <h3 class="text-2xl font-black text-white">Live Testnet Leaderboard</h3>
         <p class="text-xs text-zinc-400 mt-1">Only valid Solana Ed25519 wallets (Phantom, Solflare, etc.) passing PoI challenge checks appear here.</p>
@@ -740,8 +740,18 @@
       }
     }
 
-    syncLiveTelemetry();
-    setInterval(syncLiveTelemetry, 6000);
+    let lastSyncAt = 0;
+    async function guardedSync() {
+      if (document.hidden) return;
+      if (Date.now() - lastSyncAt < 15000) return;
+      lastSyncAt = Date.now();
+      await syncLiveTelemetry();
+    }
+    guardedSync();
+    setInterval(() => { if (!document.hidden) guardedSync(); }, 30000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) guardedSync();
+    });
 
     // Live Distributed Mesh Dispatch State
     let currentJobMode = 'llm_prompt';
