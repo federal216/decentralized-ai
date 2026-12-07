@@ -39,11 +39,11 @@ module.exports = async (req, res) => {
     }
 
     const existing = await getMinerRecord(wallet);
-    if (!existing || existing.wallet_verified !== true) {
+    if (!existing) {
       return res.status(403).json({
         status: 'REJECTED',
-        code: 'WALLET_UNVERIFIED',
-        error: 'Wallet is not verified. Register via /api/nodes/register with an active Solana wallet first.'
+        code: 'WALLET_NOT_REGISTERED',
+        error: 'Register your Solana wallet via /api/nodes/register first to obtain a PoI challenge.'
       });
     }
 

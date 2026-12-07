@@ -3,39 +3,33 @@ const {
   SOLANA_DEVNET_RPC,
   MONTHLY_POOL_BUDGET,
   decodeBase58,
+  isValidSolanaWallet,
   getJsonBlob,
   putJsonBlob,
   listAllMiners,
   saveMinerRecord,
-  verifySolanaWalletOnChain,
   calculatePayoutPlan
 } = require('./store');
 
 async function resolveVerifiedEligibleMiners(miners) {
   const eligible = [];
   for (const m of miners) {
+    if (!isValidSolanaWallet(m.wallet)) continue;
     const total = Number(m.total_reward || 0);
     const paid = Number(m.paid_reward || 0);
     const unpaid = Number(Math.max(0, total - paid).toFixed(4));
     if (unpaid <= 0) continue;
 
-    let isVerified = m.wallet_verified === true;
-    if (!isVerified && m.wallet_verified === undefined) {
-      const check = await verifySolanaWalletOnChain(m.wallet);
-      if (check.verified) {
-        isVerified = true;
-        await saveMinerRecord({
-          ...m,
-          wallet_verified: true,
-          verified_cluster: check.cluster,
-          wallet_verified_at: check.checked_at
-        });
-      }
+    if (m.wallet_verified !== true) {
+      await saveMinerRecord({
+        ...m,
+        wallet_verified: true,
+        verified_cluster: m.verified_cluster || 'solana-ed25519',
+        wallet_verified_at: m.wallet_verified_at || new Date().toISOString()
+      });
     }
 
-    if (isVerified) {
-      eligible.push({ miner: m, unpaid_points: unpaid });
-    }
+    eligible.push({ miner: m, unpaid_points: unpaid });
   }
   return eligible;
 }

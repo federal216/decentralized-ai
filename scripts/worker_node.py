@@ -421,19 +421,16 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
     reg = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode)
     local_total, history = load_or_init_ledger(wallet_address)
 
-    hard_reject_codes = {"WALLET_UNVERIFIED", "INVALID_WALLET", "IP_WALLET_LIMIT_REACHED"}
+    hard_reject_codes = {"INVALID_WALLET", "IP_WALLET_LIMIT_REACHED"}
     if not reg.get("success") and reg.get("code") in hard_reject_codes:
-        print(f"\n\033[91m[REJECTED - {reg.get('code')}] {reg.get('error')}\033[0m")
-        if reg.get("code") == "WALLET_UNVERIFIED":
-            print("\033[93m[INFO] Use a Solana wallet with >= 0.001 SOL or 1 past tx (Mainnet or free Devnet faucet: https://faucet.solana.com).\033[0m\n")
+        print(f"\n\033[91m[REJECTED - {reg.get('code')}] {reg.get('error')}\033[0m\n")
         sys.exit(1)
 
     active_challenge = reg.get("challenge") if reg.get("success") else None
     if reg.get("success"):
         server_total = float(reg.get("existing_rewards", 0.0))
         total_rewards = max(local_total, server_total)
-        cluster_tag = f" | Verified ({reg.get('verified_cluster', 'solana')})" if reg.get("wallet_verified") else ""
-        print(f"\033[92m[✔] Node Registered on Live Testnet Ledger!\033[0m ID: \033[94m{node_id}\033[0m{cluster_tag} (Synced: {server_total:.4f} pts)")
+        print(f"\033[92m[✔] Node Registered on Live Testnet Ledger!\033[0m ID: \033[94m{node_id}\033[0m | Wallet OK (Synced: {server_total:.4f} pts)")
     else:
         total_rewards = local_total
         print(f"\033[93m[!] Remote API unreachable ({reg.get('error', 'unknown')}); running in local ledger mode.\033[0m")

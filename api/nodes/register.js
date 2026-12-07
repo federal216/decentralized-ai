@@ -1,13 +1,11 @@
 const crypto = require('crypto');
 const {
-  WALLET_VERIFY_TTL_MS,
   setCors,
   isValidSolanaWallet,
   sanitizeText,
   clampNumber,
   getMinerRecord,
   saveMinerRecord,
-  verifySolanaWalletOnChain,
   checkAndRecordIpWallet,
   createPoiChallenge
 } = require('../_lib/store');
@@ -25,7 +23,7 @@ module.exports = async (req, res) => {
       return res.status(400).json({
         success: false,
         code: 'INVALID_WALLET',
-        error: 'Invalid Solana Ed25519 Base58 wallet address.'
+        error: 'Invalid Solana Ed25519 Base58 wallet address (Phantom / Solflare address required).'
       });
     }
 
@@ -40,44 +38,9 @@ module.exports = async (req, res) => {
     }
 
     const existing = await getMinerRecord(wallet);
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
+    const nowIso = new Date().toISOString();
 
-    // 2. Automatic Solana On-Chain Activity Verification (Mainnet or Devnet)
-    const prevCheckedMs = Date.parse((existing && existing.wallet_verified_at) || '');
-    const needsChainCheck = !(
-      existing &&
-      existing.wallet_verified === true &&
-      Number.isFinite(prevCheckedMs) &&
-      nowMs - prevCheckedMs < WALLET_VERIFY_TTL_MS
-    );
-
-    let walletVerified = Boolean(existing && existing.wallet_verified);
-    let verifiedCluster = (existing && existing.verified_cluster) || null;
-    let walletVerifiedAt = (existing && existing.wallet_verified_at) || null;
-
-    if (needsChainCheck) {
-      const check = await verifySolanaWalletOnChain(wallet);
-      if (check.status === 'RPC_ERROR') {
-        return res.status(503).json({
-          success: false,
-          code: 'RPC_UNAVAILABLE',
-          error: 'Solana RPC verification temporarily unavailable. Please retry in a few seconds.'
-        });
-      }
-      if (!check.verified) {
-        return res.status(403).json({
-          success: false,
-          code: 'WALLET_UNVERIFIED',
-          error: 'Empty/unverified Solana wallet rejected. Wallet needs >= 0.001 SOL or 1 past tx on Solana Mainnet or Devnet (get free test SOL at https://faucet.solana.com).'
-        });
-      }
-      walletVerified = true;
-      verifiedCluster = check.cluster;
-      walletVerifiedAt = check.checked_at;
-    }
-
-    // 3. Issue a single-use mathematical PoI challenge for this session
+    // 2. Any valid Solana Ed25519 wallet (e.g. brand-new Phantom wallet) passes cleanly
     const challenge = createPoiChallenge();
     const nodeId = '0x' + crypto.createHash('sha256').update(wallet).digest('hex').slice(0, 16).toUpperCase();
     const hardware = sanitizeText(body.hardware, 96, 'Generic Compute Device');
@@ -93,9 +56,9 @@ module.exports = async (req, res) => {
           engine_mode: engineMode,
           vram_gb: vramGb,
           cuda,
-          wallet_verified: walletVerified,
-          verified_cluster: verifiedCluster,
-          wallet_verified_at: walletVerifiedAt,
+          wallet_verified: true,
+          verified_cluster: 'solana-ed25519',
+          wallet_verified_at: existing.wallet_verified_at || nowIso,
           paid_reward: Number(existing.paid_reward || 0),
           active_challenge: challenge,
           last_seen: nowIso
@@ -107,9 +70,9 @@ module.exports = async (req, res) => {
           engine_mode: engineMode,
           vram_gb: vramGb,
           cuda,
-          wallet_verified: walletVerified,
-          verified_cluster: verifiedCluster,
-          wallet_verified_at: walletVerifiedAt,
+          wallet_verified: true,
+          verified_cluster: 'solana-ed25519',
+          wallet_verified_at: nowIso,
           tflops: 0,
           total_reward: 0,
           paid_reward: 0,
@@ -127,14 +90,14 @@ module.exports = async (req, res) => {
       success: true,
       node_id: nodeId,
       wallet,
-      wallet_verified: walletVerified,
-      verified_cluster: verifiedCluster,
+      wallet_verified: true,
+      verified_cluster: 'solana-ed25519',
       existing_rewards: Number((record.total_reward || 0).toFixed(4)),
       paid_rewards: Number((record.paid_reward || 0).toFixed(4)),
       unpaid_rewards: Number(Math.max(0, (record.total_reward || 0) - (record.paid_reward || 0)).toFixed(4)),
       epochs: record.epochs || 0,
       challenge,
-      message: `Verified on Solana (${verifiedCluster}) & registered on Testnet Ledger`
+      message: 'Solana wallet validated & registered on Testnet Ledger'
     });
   } catch (err) {
     return res.status(500).json({

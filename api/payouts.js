@@ -2,6 +2,7 @@ const {
   TOKEN_MINT,
   MONTHLY_POOL_BUDGET,
   setCors,
+  isValidSolanaWallet,
   listAllMiners,
   listPayoutBatches,
   calculatePayoutPlan,
@@ -24,7 +25,7 @@ module.exports = async (req, res) => {
         miner: m,
         unpaid_points: Number(Math.max(0, Number(m.total_reward || 0) - Number(m.paid_reward || 0)).toFixed(4))
       }))
-      .filter((x) => x.miner.wallet_verified === true && x.unpaid_points > 0);
+      .filter((x) => isValidSolanaWallet(x.miner.wallet) && x.unpaid_points > 0);
 
     const preview = calculatePayoutPlan(verifiedUnpaid, MONTHLY_POOL_BUDGET);
 
