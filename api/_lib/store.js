@@ -68,6 +68,7 @@ const CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const CHALLENGE_PREFIX = '000';
 const MAX_WALLETS_PER_IP_24H = 5;
 const IP_WINDOW_MS = 24 * 60 * 60 * 1000;
+const JOB_ID_RE = /^job_[a-f0-9]{16}$/;
 const MONTHLY_POOL_BUDGET = Number(process.env.DEAI_MONTHLY_POOL || 10416);
 
 const memoryJsonStore = new Map();
@@ -293,21 +294,22 @@ async function verifySolanaWalletOnChain(wallet) {
   };
 }
 
-function getClientIp(req) {
+function getClientIpHash(req) {
   const fwd = req.headers['x-forwarded-for'];
   const raw = typeof fwd === 'string' && fwd.length
     ? fwd.split(',')[0].trim()
     : (req.headers['x-real-ip'] || (req.socket && req.socket.remoteAddress) || 'unknown');
-  return String(raw).replace(/^::ffff:/, '').split(':')[0] || 'unknown';
+  const ip = String(raw).replace(/^::ffff:/, '').split(':')[0] || 'unknown';
+  if (!ip || ip === 'unknown' || ip === '127.0.0.1') return null;
+  return crypto.createHash('sha256').update(`deai-ip:${ip}`).digest('hex').slice(0, 24);
 }
 
 async function checkAndRecordIpWallet(req, wallet) {
-  const ip = getClientIp(req);
-  if (!ip || ip === 'unknown' || ip === '127.0.0.1') {
+  const ipHash = getClientIpHash(req);
+  if (!ipHash) {
     return { allowed: true, count: 1, limit: MAX_WALLETS_PER_IP_24H };
   }
 
-  const ipHash = crypto.createHash('sha256').update(`deai-ip:${ip}`).digest('hex').slice(0, 24);
   const blobPath = `ratelimits/${ipHash}.json`;
   const now = Date.now();
 
@@ -337,6 +339,32 @@ async function checkAndRecordIpWallet(req, wallet) {
   active[wallet] = now;
   await putJsonBlob(blobPath, { wallets: active, updated_at: new Date(now).toISOString() });
   return { allowed: true, count: count + 1, limit: MAX_WALLETS_PER_IP_24H };
+}
+
+async function checkIpActionLimit(req, namespace, maxCount, windowMs) {
+  const ipHash = getClientIpHash(req);
+  if (!ipHash) return { allowed: true, remaining: maxCount };
+
+  const blobPath = `ratelimits/${namespace}_${ipHash}.json`;
+  const now = Date.now();
+  let rec;
+  try {
+    rec = (await getJsonBlob(blobPath)) || { hits: [] };
+  } catch {
+    rec = { hits: [] };
+  }
+
+  const recent = (Array.isArray(rec.hits) ? rec.hits : []).filter((ts) => now - Number(ts) < windowMs);
+  if (recent.length >= maxCount) {
+    return { allowed: false, remaining: 0 };
+  }
+  recent.push(now);
+  await putJsonBlob(blobPath, { hits: recent });
+  return { allowed: true, remaining: maxCount - recent.length };
+}
+
+function isValidJobId(jobId) {
+  return typeof jobId === 'string' && JOB_ID_RE.test(jobId.trim());
 }
 
 function createPoiChallenge() {
@@ -448,12 +476,15 @@ module.exports = {
   clampNumber,
   getJsonBlob,
   putJsonBlob,
+  listJsonBlobs,
   getMinerRecord,
   saveMinerRecord,
   listAllMiners,
   listPayoutBatches,
   verifySolanaWalletOnChain,
   checkAndRecordIpWallet,
+  checkIpActionLimit,
+  isValidJobId,
   createPoiChallenge,
   verifyPoiChallengeSolution,
   calculatePayoutPlan,

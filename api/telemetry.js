@@ -26,6 +26,7 @@ module.exports = async (req, res) => {
       return Number.isFinite(seenMs) && now - seenMs <= ONLINE_WINDOW_MS;
     });
     const verifiedMiners = miners.filter((m) => m.wallet_verified === true);
+    const llmReadyNodes = activeMiners.filter((m) => m.supports_llm === true);
 
     const activeComputeTflops = Number(
       activeMiners.reduce((acc, m) => acc + (Number(m.tflops) || 0), 0).toFixed(2)
@@ -45,6 +46,7 @@ module.exports = async (req, res) => {
       token_mint: TOKEN_MINT,
       devnet_supply: chain.supplyUi ? Number(chain.supplyUi).toLocaleString('en-US') : '1,000,000',
       active_gpu_nodes: activeMiners.length,
+      llm_ready_nodes: llmReadyNodes.length,
       registered_miners: miners.length,
       verified_miners: verifiedMiners.length,
       mesh_compute_tflops: activeComputeTflops,

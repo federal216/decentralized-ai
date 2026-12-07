@@ -134,19 +134,21 @@ def detect_hardware():
         except Exception:
             pass
 
-    accel = "NVIDIA GPU Detected" if has_cuda else f"CPU Compute ({os.cpu_count() or 1} cores)"
+    accel = "NVIDIA GPU Detected" if has_cuda else f"Legacy CPU / Any PC Mode ({os.cpu_count() or 1} cores, Zero GPU Required)"
     print(f"  \033[92m✔ Hardware Target:\033[0m \033[1m{device_name}\033[0m")
     print(f"  \033[92m✔ Acceleration:\033[0m    {accel}" + (f" ({vram_gb} GB VRAM)" if vram_gb > 0 else ""))
     return has_cuda, device_name, vram_gb
 
 
 def check_loaded_ollama_model():
-    """Return an already-running Ollama model name if Ollama is active with a loaded model."""
+    """Return an already-running Ollama text generation model name if active."""
     try:
         ps = http_json(f"{OLLAMA_URL}/api/ps", timeout=1.0)
         models = ps.get("models") or []
-        if models and isinstance(models[0], dict) and models[0].get("name"):
-            return models[0]["name"]
+        for m in models:
+            name = (m or {}).get("name", "")
+            if name and "embed" not in name.lower():
+                return name
     except Exception:
         pass
     return None
@@ -155,8 +157,8 @@ def check_loaded_ollama_model():
 def check_any_ollama_model():
     try:
         tags = http_json(f"{OLLAMA_URL}/api/tags", timeout=1.0)
-        models = tags.get("models") or []
-        for preferred in ("deepseek-r1", "qwen3", "llama3.1", "qwen2.5", "phi3"):
+        models = [m for m in (tags.get("models") or []) if "embed" not in (m.get("name", "")).lower()]
+        for preferred in ("llama3.1", "phi3", "qwen2.5", "qwen3", "llama3", "qwen2.5-coder", "deepseek-r1"):
             for m in models:
                 name = m.get("name", "")
                 if preferred in name.lower():
@@ -327,19 +329,19 @@ def save_ledger(wallet_address, total_mined, history):
         pass
 
 
-def register_node(api_url, wallet, hardware, vram_gb, has_cuda, engine_mode):
+def register_node(api_url, wallet, hardware, vram_gb, has_cuda, engine_mode, supports_llm=False, llm_model=None):
     try:
-        res = http_json(
-            f"{api_url}/api/nodes/register",
-            {
-                "wallet": wallet,
-                "hardware": hardware,
-                "vram_gb": vram_gb,
-                "cuda": has_cuda,
-                "engine_mode": engine_mode
-            },
-            timeout=10.0
-        )
+        payload = {
+            "wallet": wallet,
+            "hardware": hardware,
+            "vram_gb": vram_gb,
+            "cuda": has_cuda,
+            "engine_mode": engine_mode,
+            "supports_llm": supports_llm,
+        }
+        if llm_model:
+            payload["llm_model"] = llm_model
+        res = http_json(f"{api_url}/api/nodes/register", payload, timeout=10.0)
         return res
     except Exception as ex:
         return {"success": False, "error": str(ex)}
@@ -360,10 +362,100 @@ def solve_poi_challenge(challenge, wallet, poi_hash):
         counter += 1
 
 
+def execute_live_mesh_job(api_url, job, wallet, slot, device_name, supports_llm, llm_model, active_challenge):
+    """Fulfill a live client prompt (Ollama) or distributed tensor verification job (CPU/GPU)."""
+    job_id = job.get("job_id")
+    task_type = job.get("task_type", "llm_prompt")
+    t0 = time.perf_counter()
+    response_text = None
+    model_used = None
+    job_tflops = 0.0
+
+    if task_type == "tensor_compute":
+        size = max(24, min(96, int(job.get("matrix_size") or 48)))
+        seed = int(job.get("matrix_seed") or 12345)
+        try:
+            import numpy as np
+            rng = np.random.default_rng(seed)
+            a = rng.standard_normal((size, size), dtype=np.float32)
+            b = rng.standard_normal((size, size), dtype=np.float32)
+            c = np.matmul(a, b)
+            trace_val = float(np.trace(c))
+            corner_val = float(c[0, 0])
+            model_used = f"NumPy Tensor ({device_name[:28]})"
+        except Exception:
+            a = [[math.sin((i + 1) * (j + 1) + seed) for j in range(size)] for i in range(size)]
+            b = [[math.cos((i + 1) + (j + 1) * seed) for j in range(size)] for i in range(size)]
+            trace_val = 0.0
+            corner_val = 0.0
+            for i in range(size):
+                row_a = a[i]
+                for j in range(size):
+                    s = sum(row_a[k] * b[k][j] for k in range(size))
+                    if i == j:
+                        trace_val += s
+                    if i == 0 and j == 0:
+                        corner_val = s
+            model_used = f"Pure-Python CPU ({device_name[:28]})"
+
+        dt_s = max(0.0001, time.perf_counter() - t0)
+        job_tflops = round((2.0 * (size ** 3)) / (dt_s * 1e12), 4)
+        digest = hashlib.sha256(f"{seed}:{size}:{corner_val:.6f}:{trace_val:.6f}".encode("utf-8")).hexdigest()[:16]
+        response_text = (
+            f"Verified {size}x{size} FP32 Matrix Multiply (Seed #{seed}) | "
+            f"Trace={trace_val:.4f} | Corner={corner_val:.4f} | Digest=0x{digest}"
+        )
+    elif task_type == "llm_prompt" and supports_llm and llm_model:
+        try:
+            gen = http_json(
+                f"{OLLAMA_URL}/api/generate",
+                {
+                    "model": llm_model,
+                    "prompt": job.get("prompt", ""),
+                    "stream": False,
+                    "options": {"num_predict": 160, "temperature": 0.4}
+                },
+                timeout=75.0
+            )
+            raw_reply = (gen.get("response") or "").strip()
+            cleaned = re.sub(r"<think>.*?</think>", "", raw_reply, flags=re.DOTALL).strip()
+            response_text = cleaned or raw_reply
+            eval_count = int(gen.get("eval_count") or max(1, len(response_text.split())))
+            eval_dur_s = (gen.get("eval_duration") or (max(0.01, time.perf_counter() - t0) * 1e9)) / 1e9
+            job_tflops = round(((eval_count / max(0.001, eval_dur_s)) * 14e9) / 1e12, 4)
+            model_used = f"Ollama ({llm_model})"
+        except Exception as ex:
+            print(f"\033[93m[!] Ollama execution failed for {job_id}: {ex}\033[0m", flush=True)
+            return None
+
+    if not response_text:
+        return None
+
+    latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
+    job_poi_hash = hashlib.sha256(f"{wallet}|{slot or 0}|{job_id}|{response_text[:80]}|{time.time_ns()}".encode("utf-8")).hexdigest()[:16]
+    c_nonce, c_solution = solve_poi_challenge(active_challenge, wallet, job_poi_hash)
+    return http_json(
+        f"{api_url}/api/jobs/complete",
+        {
+            "wallet": wallet,
+            "job_id": job_id,
+            "response": response_text[:3000],
+            "model": model_used,
+            "latency_ms": latency_ms,
+            "tflops": job_tflops,
+            "poi_hash": job_poi_hash,
+            "challenge_nonce": c_nonce,
+            "challenge_solution": c_solution
+        },
+        timeout=12.0
+    ), latency_ms, model_used
+
+
 def send_heartbeat(
     api_url, node_id, wallet, tflops, job_id, poi_hash, reward,
     hardware, vram_gb, has_cuda, engine_mode,
-    challenge_nonce=None, challenge_solution=None
+    challenge_nonce=None, challenge_solution=None,
+    supports_llm=False, llm_model=None
 ):
     try:
         payload = {
@@ -376,8 +468,11 @@ def send_heartbeat(
             "hardware": hardware,
             "vram_gb": vram_gb,
             "cuda": has_cuda,
-            "engine_mode": engine_mode
+            "engine_mode": engine_mode,
+            "supports_llm": supports_llm
         }
+        if llm_model:
+            payload["llm_model"] = llm_model
         if challenge_nonce is not None and challenge_solution is not None:
             payload["challenge_nonce"] = challenge_nonce
             payload["challenge_solution"] = challenge_solution
@@ -411,14 +506,17 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
     print(f"  \033[92m✔ Miner Wallet:\033[0m       \033[94m{wallet_address}\033[0m")
     print(f"  \033[92m✔ Testnet API:\033[0m        {api_url}")
 
-    # Probe initial compute engine for clean registration metadata
+    # Probe initial compute engine + optional Ollama LLM runtime
     probe = run_real_compute_epoch(0, mode=mode)
     engine_mode = probe["engine_mode"]
+    llm_model = None if mode == "tensor" else (check_loaded_ollama_model() or check_any_ollama_model())
+    supports_llm = bool(llm_model)
     print(f"  \033[92m✔ Compute Engine:\033[0m     {engine_mode}")
+    print(f"  \033[92m✔ Live Mesh Jobs:\033[0m     Tensor Compute" + (f" + Ollama ({llm_model})" if supports_llm else " (CPU/Old PC Compatible)"))
     print("-" * 96)
 
     node_id = "0x" + hashlib.sha256(wallet_address.encode()).hexdigest()[:16].upper()
-    reg = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode)
+    reg = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode, supports_llm, llm_model)
     local_total, history = load_or_init_ledger(wallet_address)
 
     hard_reject_codes = {"INVALID_WALLET", "IP_WALLET_LIMIT_REACHED"}
@@ -479,7 +577,9 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
                 has_cuda=has_cuda,
                 engine_mode=res["engine_mode"],
                 challenge_nonce=c_nonce,
-                challenge_solution=c_solution
+                challenge_solution=c_solution,
+                supports_llm=supports_llm,
+                llm_model=llm_model
             )
 
             if hb.get("status") == "ACK":
@@ -494,13 +594,38 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
                 if hb.get("next_challenge"):
                     active_challenge = hb["next_challenge"]
                 else:
-                    refreshed = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode)
+                    refreshed = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode, supports_llm, llm_model)
                     if refreshed.get("success") and refreshed.get("challenge"):
                         active_challenge = refreshed["challenge"]
                 sync_badge = f"\033[91m[REJECTED: {hb.get('code', 'VERIFY')}]\033[0m"
             else:
                 total_rewards = round(total_rewards + epoch_reward, 4)
                 sync_badge = f"\033[93m[LOCAL Total: {total_rewards:.4f}]\033[0m"
+
+            print(
+                f"{now:<8} | {uptime_str:<8} | {job_id:<7} | "
+                f"\033[96m{res['task_label']:<24}\033[0m | {res['tflops']:<7.3f} | "
+                f"0x{poi_hash[:10]}.. | +{epoch_reward:.4f} {sync_badge}",
+                flush=True
+            )
+
+            pending_job = hb.get("pending_job")
+            if pending_job:
+                job_res = execute_live_mesh_job(
+                    api_url, pending_job, wallet_address, slot, device_name,
+                    supports_llm, llm_model, active_challenge
+                )
+                if job_res:
+                    comp, latency_ms, used_model = job_res
+                    if comp.get("next_challenge"):
+                        active_challenge = comp["next_challenge"]
+                    if comp.get("status") == "COMPLETED":
+                        total_rewards = float(comp.get("total_reward", total_rewards + 0.025))
+                        print(
+                            f"\033[92m[AI MESH JOB COMPLETED]\033[0m {pending_job.get('job_id')} | "
+                            f"{used_model} | {latency_ms}ms | +0.0250 [SYNCED Total: {total_rewards:.4f}]",
+                            flush=True
+                        )
 
             history.append({
                 "time": now,
@@ -511,13 +636,6 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
                 "hash": poi_hash
             })
             save_ledger(wallet_address, total_rewards, history)
-
-            print(
-                f"{now:<8} | {uptime_str:<8} | {job_id:<7} | "
-                f"\033[96m{res['task_label']:<24}\033[0m | {res['tflops']:<7.3f} | "
-                f"0x{poi_hash[:10]}.. | +{epoch_reward:.4f} {sync_badge}",
-                flush=True
-            )
 
             if max_epochs > 0 and completed_this_run >= max_epochs:
                 break

@@ -102,6 +102,7 @@
 
     <div class="hidden md:flex items-center gap-6 text-xs font-semibold text-zinc-400">
       <a href="#vision" class="hover:text-white transition-colors">Vision</a>
+      <a href="#live-mesh" class="hover:text-cyan-400 transition-colors font-bold text-white">Live Mesh AI</a>
       <a href="#node-runner" class="hover:text-emerald-400 transition-colors">Worker Node</a>
       <a href="#leaderboard" class="hover:text-emerald-400 transition-colors">Leaderboard</a>
       <a href="#tokenomics" class="hover:text-white transition-colors">Tokenomics</a>
@@ -139,22 +140,22 @@
     </h1>
 
     <p class="text-base sm:text-lg text-zinc-300 max-w-2xl mx-auto mb-10 leading-relaxed font-normal">
-      <strong>DecentralizedAI ($DEAI)</strong> is an open-source DePIN prototype on Solana Devnet. Connect your GPU/CPU with our Python worker client to run real local matrix &amp; LLM compute benchmarks, generate Proof-of-Inference hashes, and record your Solana wallet on the live Testnet leaderboard.
+      <strong>DecentralizedAI ($DEAI)</strong> is an open-source DePIN prototype on Solana Devnet. Connect <strong>any old PC, CPU laptop, Mac, or RTX GPU</strong> (zero GPU or external installs required) to run verifiable matrix &amp; local Ollama LLM compute and earn Testnet points with just your Solana Phantom wallet.
     </p>
 
     <!-- Quick CTA Row -->
     <div class="flex flex-wrap items-center justify-center gap-4 mb-14">
-      <a href="#node-runner" class="px-8 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm shadow-[0_0_40px_rgba(16,185,129,0.3)] hover:scale-[1.03] transition-all flex items-center gap-2">
+      <a href="#live-mesh" class="px-7 py-4 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-black font-black text-sm shadow-[0_0_35px_rgba(6,182,212,0.3)] hover:scale-[1.03] transition-all flex items-center gap-2">
+        <i data-lucide="sparkles" class="w-5 h-5"></i>
+        <span>Try Live Mesh Query</span>
+      </a>
+      <a href="#node-runner" class="px-7 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm shadow-[0_0_40px_rgba(16,185,129,0.3)] hover:scale-[1.03] transition-all flex items-center gap-2">
         <i data-lucide="download" class="w-5 h-5"></i>
-        <span>Run Worker Node</span>
+        <span>Mine on Any PC/GPU</span>
       </a>
-      <a href="#leaderboard" class="px-7 py-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 text-white font-bold text-sm shadow-lg hover:border-emerald-500/40 transition-all flex items-center gap-2">
+      <a href="#leaderboard" class="px-6 py-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 text-white font-bold text-sm shadow-lg hover:border-emerald-500/40 transition-all flex items-center gap-2">
         <i data-lucide="trophy" class="w-5 h-5 text-emerald-400"></i>
-        <span>Live Testnet Leaderboard</span>
-      </a>
-      <a href="whitepaper.html" class="px-6 py-4 rounded-2xl bg-zinc-900/40 hover:bg-zinc-800/80 border border-white/5 text-zinc-300 hover:text-white font-semibold text-sm transition-all flex items-center gap-2">
-        <i data-lucide="file-text" class="w-4 h-4 text-emerald-400"></i>
-        <span>Whitepaper v2.0</span>
+        <span>Leaderboard</span>
       </a>
     </div>
 
@@ -197,16 +198,97 @@
     </div>
   </section>
 
+  <!-- Live Distributed AI & Compute Dispatch Section -->
+  <section id="live-mesh" class="max-w-5xl mx-auto px-4 py-12 border-t border-white/5">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 font-mono text-xs font-bold mb-2 border border-cyan-500/20">
+          <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+          <span>REAL DISTRIBUTED WORKER DISPATCH (NO FAKE API)</span>
+        </div>
+        <h2 class="text-3xl font-black text-white">Live Mesh Inference &amp; Compute</h2>
+        <p class="text-xs text-zinc-400 mt-1">
+          Submit a real prompt (fulfilled by online Ollama nodes) or a distributed Tensor Matrix task (fulfilled by <strong>any old PC/CPU or GPU</strong>). Miners earn <strong class="text-emerald-400">+0.0250</strong> PoI points per fulfilled task.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs font-mono shrink-0">
+        <span class="px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/10 text-zinc-300">
+          LLM Nodes: <strong id="mesh-llm-count" class="text-cyan-400">--</strong>
+        </span>
+        <span class="px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/10 text-zinc-300">
+          All Nodes: <strong id="mesh-all-count" class="text-emerald-400">--</strong>
+        </span>
+      </div>
+    </div>
+
+    <div class="p-6 rounded-3xl bg-[#0D111A] border border-cyan-500/25 space-y-4 shadow-2xl">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="tab-llm" onclick="setJobMode('llm_prompt')" class="px-4 py-2 rounded-xl bg-cyan-500 text-black font-extrabold text-xs transition-all">
+          AI Prompt (Ollama LLM)
+        </button>
+        <button type="button" id="tab-tensor" onclick="setJobMode('tensor_compute')" class="px-4 py-2 rounded-xl bg-zinc-900 text-zinc-300 hover:text-white border border-white/10 font-bold text-xs transition-all">
+          Distributed Tensor Job (Any Old CPU / GPU)
+        </button>
+      </div>
+
+      <div id="job-llm-controls" class="space-y-3">
+        <textarea id="mesh-prompt-input" rows="2" maxlength="500" placeholder="Ask connected community GPU/CPU nodes anything (e.g. Explain Proof-of-Inference in 2 sentences)..." class="w-full p-3.5 rounded-2xl bg-black/70 border border-white/10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-500/50 font-sans"></textarea>
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+          <span class="text-zinc-500">Quick prompts:</span>
+          <button type="button" onclick="fillPrompt('Explain Proof-of-Inference in 2 short sentences.')" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-300">PoI Explainer</button>
+          <button type="button" onclick="fillPrompt('Why does decentralized AI compute matter for open source?')" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-300">Why DePIN AI?</button>
+          <button type="button" onclick="fillPrompt('Write a 4-line Python function to hash a Solana wallet string.')" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-300">Python Snippet</button>
+        </div>
+      </div>
+
+      <div id="job-tensor-controls" class="hidden flex flex-wrap items-center gap-3 text-xs font-mono text-zinc-300">
+        <span>Matrix Dimension:</span>
+        <select id="mesh-matrix-size" class="px-3 py-2 rounded-xl bg-black/70 border border-white/10 text-white focus:outline-none">
+          <option value="32">32x32 (Ultra-Fast / Old CPU)</option>
+          <option value="48" selected>48x48 (Balanced Any-PC Task)</option>
+          <option value="96">96x96 (Heavy Workload)</option>
+        </select>
+        <span class="text-zinc-500">Runs real deterministic FP32 multiplication + SHA-256 verification on any online worker.</span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <span id="job-status-line" class="text-xs font-mono text-zinc-400">Ready — jobs wait up to 90s for an active worker node to claim.</span>
+        <button type="button" id="dispatch-job-btn" onclick="submitMeshJob()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 hover:opacity-95 text-black font-black text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-2 transition-all">
+          <i data-lucide="send" class="w-4 h-4"></i>
+          <span>Dispatch to Live Mesh</span>
+        </button>
+      </div>
+
+      <div id="job-result-box" class="hidden p-4 rounded-2xl bg-black/80 border border-emerald-500/30 font-mono text-xs space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 border-b border-white/10 pb-2">
+          <span>Job: <strong id="res-job-id" class="text-white">--</strong></span>
+          <span>Worker: <strong id="res-worker" class="text-emerald-400">--</strong></span>
+          <span>Engine: <strong id="res-model" class="text-cyan-400">--</strong></span>
+          <span>Latency: <strong id="res-latency" class="text-white">--</strong></span>
+          <span>PoI: <strong id="res-poi" class="text-amber-400">--</strong></span>
+        </div>
+        <pre id="res-output" class="whitespace-pre-wrap text-zinc-200 font-sans text-sm leading-relaxed"></pre>
+      </div>
+
+      <div class="pt-3 border-t border-white/5">
+        <div class="text-[11px] font-mono text-zinc-500 uppercase font-bold mb-2">Recent Completed Mesh Executions</div>
+        <div id="recent-jobs-list" class="space-y-2 text-xs font-mono text-zinc-400">
+          <div class="text-zinc-600">Loading recent real mesh jobs...</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Worker Client & Browser UI Demo Section -->
   <section id="node-runner" class="max-w-5xl mx-auto px-4 py-16">
     <div class="text-center mb-8">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 font-mono text-xs font-bold mb-3 border border-cyan-500/20">
         <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
-        <span>PYTHON WORKER CLIENT + BROWSER PREVIEW</span>
+        <span>WORKS ON ANY OLD PC (CPU) OR GPU • ZERO PIP INSTALL REQUIRED</span>
       </div>
       <h2 class="text-3xl font-black text-white">Join the Open-Source Testnet</h2>
       <p class="text-sm text-zinc-400 max-w-2xl mx-auto mt-2">
-        Run <code class="text-emerald-400">scripts/worker_node.py</code> (or <code class="text-emerald-400">start_miner.bat</code> on Windows) with your Solana wallet to execute real local matrix/Ollama compute and sync points directly to our live Vercel Blob ledger.
+        Run <code class="text-emerald-400">scripts/worker_node.py</code> (or <code class="text-emerald-400">start_miner.bat</code> on Windows) with any Phantom/Solana wallet — no GPU, no SOL balance, and no email required. Runs on pure Python CPU on old laptops, or automatically accelerates with CUDA/NumPy/Ollama if present.
       </p>
     </div>
 
@@ -349,6 +431,15 @@
         <tbody class="divide-y divide-white/5 text-zinc-300">
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4 text-emerald-400"></i>
+              Any Old PC / Laptop CPU (Zero GPU Needed)
+            </td>
+            <td class="py-3.5 px-4 text-zinc-400">2 - 8 GB RAM</td>
+            <td class="py-3.5 px-4 text-cyan-400">Zero-Dep Python CPU Matrix</td>
+            <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">VERIFIED &amp; OPEN</span></td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
               <i data-lucide="laptop" class="w-4 h-4 text-emerald-400"></i>
               NVIDIA RTX 3060 / 4060
             </td>
@@ -367,11 +458,11 @@
           </tr>
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
-              <i data-lucide="cpu" class="w-4 h-4 text-zinc-400"></i>
-              Modern Multi-Core CPU (x64 / Apple Silicon)
+              <i data-lucide="server" class="w-4 h-4 text-zinc-400"></i>
+              Modern Multi-Core CPU / Apple Silicon
             </td>
             <td class="py-3.5 px-4 text-zinc-400">8 - 128 GB RAM</td>
-            <td class="py-3.5 px-4 text-cyan-400">NumPy BLAS / Python Matrix</td>
+            <td class="py-3.5 px-4 text-cyan-400">NumPy BLAS / Ollama CPU</td>
             <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">SUPPORTED</span></td>
           </tr>
         </tbody>
@@ -583,10 +674,11 @@
     async function syncLiveTelemetry() {
       let gotTelemetry = false;
       try {
-        const [telRes, lbRes, payRes] = await Promise.all([
+        const [telRes, lbRes, payRes, jobsRes] = await Promise.all([
           fetch(`${API_BASE}/api/telemetry`, { signal: AbortSignal.timeout(5000) }),
           fetch(`${API_BASE}/api/nodes/leaderboard`, { signal: AbortSignal.timeout(5000) }),
-          fetch(`${API_BASE}/api/payouts`, { signal: AbortSignal.timeout(5000) }).catch(() => null)
+          fetch(`${API_BASE}/api/payouts`, { signal: AbortSignal.timeout(5000) }).catch(() => null),
+          fetch(`${API_BASE}/api/jobs/status?recent=1`, { signal: AbortSignal.timeout(5000) }).catch(() => null)
         ]);
 
         if (telRes.ok) {
@@ -595,6 +687,8 @@
           if (data.solana_slot) document.getElementById('block-height').innerText = data.solana_slot;
           document.getElementById('node-count').innerText = (data.active_gpu_nodes ?? 0).toLocaleString();
           document.getElementById('stat-nodes').innerText = (data.active_gpu_nodes ?? 0).toLocaleString();
+          document.getElementById('mesh-all-count').innerText = (data.active_gpu_nodes ?? 0).toLocaleString();
+          document.getElementById('mesh-llm-count').innerText = (data.llm_ready_nodes ?? 0).toLocaleString();
           document.getElementById('stat-registered').innerText = `${(data.registered_miners ?? 0).toLocaleString()} registered wallets`;
           document.getElementById('mesh-compute').innerText = `${Number(data.mesh_compute_tflops || 0).toFixed(2)} TFLOPS`;
           document.getElementById('stat-tflops').innerText = Number(data.mesh_compute_tflops || 0).toFixed(2);
@@ -620,6 +714,11 @@
           document.getElementById('payout-eligible').innerText = (p.eligible_verified_miners ?? 0).toLocaleString();
           document.getElementById('payout-unpaid').innerText = Number(p.total_unpaid_points || 0).toFixed(4);
         }
+
+        if (jobsRes && jobsRes.ok) {
+          const rj = await jobsRes.json();
+          renderRecentJobs(rj.jobs || []);
+        }
       } catch (e) {
         // Fallback to direct Solana Devnet RPC below
       }
@@ -643,6 +742,138 @@
 
     syncLiveTelemetry();
     setInterval(syncLiveTelemetry, 6000);
+
+    // Live Distributed Mesh Dispatch State
+    let currentJobMode = 'llm_prompt';
+    let jobPollTimer = null;
+
+    function setJobMode(mode) {
+      currentJobMode = mode === 'tensor_compute' ? 'tensor_compute' : 'llm_prompt';
+      const tabLlm = document.getElementById('tab-llm');
+      const tabTensor = document.getElementById('tab-tensor');
+      const llmBox = document.getElementById('job-llm-controls');
+      const tensorBox = document.getElementById('job-tensor-controls');
+      if (currentJobMode === 'llm_prompt') {
+        tabLlm.className = 'px-4 py-2 rounded-xl bg-cyan-500 text-black font-extrabold text-xs transition-all';
+        tabTensor.className = 'px-4 py-2 rounded-xl bg-zinc-900 text-zinc-300 hover:text-white border border-white/10 font-bold text-xs transition-all';
+        llmBox.classList.remove('hidden');
+        tensorBox.classList.add('hidden');
+      } else {
+        tabTensor.className = 'px-4 py-2 rounded-xl bg-emerald-500 text-black font-extrabold text-xs transition-all';
+        tabLlm.className = 'px-4 py-2 rounded-xl bg-zinc-900 text-zinc-300 hover:text-white border border-white/10 font-bold text-xs transition-all';
+        tensorBox.classList.remove('hidden');
+        llmBox.classList.add('hidden');
+      }
+    }
+
+    function fillPrompt(text) {
+      setJobMode('llm_prompt');
+      document.getElementById('mesh-prompt-input').value = text;
+    }
+
+    function renderRecentJobs(jobs) {
+      const box = document.getElementById('recent-jobs-list');
+      if (!jobs || !jobs.length) {
+        box.innerHTML = '<div class="text-zinc-600">No completed mesh jobs recorded yet. Dispatch one above while worker_node.py is running!</div>';
+        return;
+      }
+      box.innerHTML = jobs.slice(0, 4).map((j) => `
+        <div class="p-3 rounded-xl bg-black/50 border border-white/5 flex flex-col gap-1">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span class="text-cyan-400 font-bold">${escapeHtml(j.model || j.task_type)}</span>
+            <span class="text-zinc-500">Miner <strong class="text-emerald-400">${escapeHtml(j.assigned_wallet_short || '--')}</strong> (${escapeHtml(j.assigned_hardware || 'Worker')}) &bull; ${Number(j.latency_ms || 0)}ms &bull; PoI ${escapeHtml(j.poi_hash || '')}</span>
+          </div>
+          <div class="text-zinc-300 truncate font-sans">${escapeHtml((j.response || '').slice(0, 180))}</div>
+        </div>
+      `).join('');
+    }
+
+    async function submitMeshJob() {
+      const statusEl = document.getElementById('job-status-line');
+      const btn = document.getElementById('dispatch-job-btn');
+      const resultBox = document.getElementById('job-result-box');
+
+      const payload = { task_type: currentJobMode };
+      if (currentJobMode === 'llm_prompt') {
+        const prompt = (document.getElementById('mesh-prompt-input').value || '').trim();
+        if (prompt.length < 3) {
+          statusEl.innerText = 'Please type at least 3 characters for your AI prompt.';
+          statusEl.className = 'text-xs font-mono text-amber-400';
+          return;
+        }
+        payload.prompt = prompt;
+      } else {
+        payload.matrix_size = Number(document.getElementById('mesh-matrix-size').value || 48);
+      }
+
+      if (jobPollTimer) { clearInterval(jobPollTimer); jobPollTimer = null; }
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      statusEl.innerText = 'Submitting job to DecentralizedAI Mesh queue...';
+      statusEl.className = 'text-xs font-mono text-cyan-400';
+      resultBox.classList.add('hidden');
+
+      try {
+        const res = await fetch(`${API_BASE}/api/jobs/submit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        const jobId = data.job_id;
+        const neededCount = currentJobMode === 'llm_prompt' ? data.online_llm_nodes : data.online_nodes;
+        statusEl.innerText = neededCount > 0
+          ? `Job ${jobId} queued (${neededCount} matching worker online) — waiting for execution...`
+          : `Job ${jobId} queued (0 matching workers currently online — waiting up to 90s for any worker_node.py to pick it up)...`;
+
+        let polls = 0;
+        jobPollTimer = setInterval(async () => {
+          polls += 1;
+          try {
+            const stRes = await fetch(`${API_BASE}/api/jobs/status?id=${encodeURIComponent(jobId)}`);
+            if (!stRes.ok) return;
+            const job = await stRes.json();
+
+            if (job.status === 'PROCESSING') {
+              statusEl.innerText = `Claimed by ${job.assigned_wallet_short || 'worker'} (${job.assigned_hardware || 'Compute Node'}) — running compute...`;
+              statusEl.className = 'text-xs font-mono text-amber-300';
+            } else if (job.status === 'COMPLETED') {
+              clearInterval(jobPollTimer);
+              jobPollTimer = null;
+              btn.disabled = false;
+              btn.classList.remove('opacity-60');
+
+              statusEl.innerText = `Completed cleanly by ${job.assigned_wallet_short} (+${Number(job.reward_awarded || 0.025).toFixed(4)} pts earned).`;
+              statusEl.className = 'text-xs font-mono text-emerald-400';
+              document.getElementById('res-job-id').innerText = job.job_id;
+              document.getElementById('res-worker').innerText = `${job.assigned_wallet_short} (${job.assigned_hardware || 'Worker'})`;
+              document.getElementById('res-model').innerText = job.model || job.task_type;
+              document.getElementById('res-latency').innerText = `${job.latency_ms} ms`;
+              document.getElementById('res-poi').innerText = job.poi_hash || '--';
+              document.getElementById('res-output').innerText = job.response || '';
+              resultBox.classList.remove('hidden');
+              syncLiveTelemetry();
+            } else if (job.status === 'EXPIRED' || polls >= 75) {
+              clearInterval(jobPollTimer);
+              jobPollTimer = null;
+              btn.disabled = false;
+              btn.classList.remove('opacity-60');
+              statusEl.innerText = 'Expired: no online worker node claimed this job in time. Run start_miner.bat on any PC/GPU to process live jobs.';
+              statusEl.className = 'text-xs font-mono text-rose-400';
+            }
+          } catch {}
+        }, 1200);
+      } catch (err) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+        statusEl.innerText = `Dispatch failed: ${err.message}`;
+        statusEl.className = 'text-xs font-mono text-rose-400';
+      }
+    }
 
     // Browser UI Preview Simulator State (strictly local preview)
     let isRunning = false;

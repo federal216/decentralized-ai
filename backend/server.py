@@ -43,6 +43,8 @@ class NodeRegistration(BaseModel):
     vram_gb: float = 0.0
     cuda: bool = False
     engine_mode: str = "Tensor Matrix Compute"
+    supports_llm: bool = False
+    llm_model: Optional[str] = None
 
 
 class NodeHeartbeat(BaseModel):
@@ -56,8 +58,31 @@ class NodeHeartbeat(BaseModel):
     engine_mode: str = "Tensor Matrix Compute"
     vram_gb: float = 0.0
     cuda: bool = False
+    supports_llm: bool = False
+    llm_model: Optional[str] = None
     challenge_nonce: Optional[str] = None
     challenge_solution: Optional[str] = None
+
+
+class JobSubmit(BaseModel):
+    task_type: str = "llm_prompt"
+    prompt: str = ""
+    matrix_size: int = 48
+
+
+class JobComplete(BaseModel):
+    wallet: str
+    job_id: str
+    response: str
+    model: str = "Local Compute Engine"
+    latency_ms: int = 100
+    tflops: float = 0.0
+    poi_hash: str
+    challenge_nonce: Optional[str] = None
+    challenge_solution: Optional[str] = None
+
+
+LOCAL_JOBS: Dict[str, dict] = {}
 
 
 def create_challenge():
@@ -246,10 +271,28 @@ def heartbeat(data: NodeHeartbeat):
     rec["tflops"] = tflops
     rec["hardware"] = data.hardware[:96]
     rec["engine_mode"] = data.engine_mode[:64]
+    rec["supports_llm"] = bool(data.supports_llm)
+    rec["llm_model"] = data.llm_model
     rec["last_poi_hash"] = data.poi_hash
     rec["active_challenge"] = next_challenge
     rec["last_seen_ts"] = now_ts
     rec["last_seen"] = now_iso
+
+    pending_job = None
+    for j in LOCAL_JOBS.values():
+        if j["status"] == "QUEUED" and now_ts <= j["expires_ts"]:
+            if j["task_type"] == "tensor_compute" or (j["task_type"] == "llm_prompt" and data.supports_llm):
+                j["status"] = "PROCESSING"
+                j["assigned_wallet"] = wallet
+                j["assigned_hardware"] = rec["hardware"]
+                pending_job = {
+                    "job_id": j["job_id"],
+                    "task_type": j["task_type"],
+                    "prompt": j["prompt"],
+                    "matrix_size": j.get("matrix_size"),
+                    "matrix_seed": j.get("matrix_seed"),
+                }
+                break
 
     return {
         "status": "ACK",
@@ -259,8 +302,70 @@ def heartbeat(data: NodeHeartbeat):
         "total_reward": rec["total_reward"],
         "epochs": rec["epochs"],
         "accepted_poi_hash": data.poi_hash,
-        "next_challenge": next_challenge
+        "next_challenge": next_challenge,
+        "pending_job": pending_job,
     }
+
+
+@app.post("/api/jobs/submit")
+def submit_job(data: JobSubmit):
+    ttype = "tensor_compute" if data.task_type == "tensor_compute" else "llm_prompt"
+    if ttype == "llm_prompt" and len(data.prompt.strip()) < 3:
+        raise HTTPException(status_code=400, detail="Prompt must be at least 3 chars.")
+    job_id = "job_" + secrets.token_hex(8)
+    now_ts = time.time()
+    size = max(24, min(96, int(data.matrix_size))) if ttype == "tensor_compute" else None
+    seed = secrets.randbelow(900000) + 1000 if ttype == "tensor_compute" else None
+    LOCAL_JOBS[job_id] = {
+        "job_id": job_id,
+        "task_type": ttype,
+        "prompt": data.prompt.strip() if ttype == "llm_prompt" else f"Verify {size}x{size} Matrix (Seed #{seed})",
+        "matrix_size": size,
+        "matrix_seed": seed,
+        "status": "QUEUED",
+        "expires_ts": now_ts + 90,
+        "assigned_wallet": None,
+        "assigned_hardware": None,
+        "model": None,
+        "response": None,
+        "latency_ms": None,
+        "poi_hash": None,
+        "reward_awarded": 0,
+    }
+    return {"success": True, "job_id": job_id, "task_type": ttype, "status": "QUEUED"}
+
+
+@app.get("/api/jobs/status")
+def get_job_status(id: Optional[str] = None, recent: Optional[int] = None):
+    if recent == 1:
+        done = [j for j in LOCAL_JOBS.values() if j["status"] == "COMPLETED"][-6:]
+        return {"count": len(done), "jobs": done[::-1]}
+    if not id or id not in LOCAL_JOBS:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    return LOCAL_JOBS[id]
+
+
+@app.post("/api/jobs/complete")
+def complete_job(data: JobComplete):
+    rec = ACTIVE_NODES.get(data.wallet.strip())
+    job = LOCAL_JOBS.get(data.job_id.strip())
+    if not rec or not job:
+        raise HTTPException(status_code=404, detail="Miner or job not found.")
+    if not verify_challenge(rec.get("active_challenge"), data.wallet.strip(), data.poi_hash, data.challenge_nonce, data.challenge_solution):
+        raise HTTPException(status_code=403, detail="Challenge verification failed.")
+    nxt = create_challenge()
+    rec["active_challenge"] = nxt
+    rec["total_reward"] = round(rec["total_reward"] + 0.025, 4)
+    rec["epochs"] += 1
+    job.update({
+        "status": "COMPLETED",
+        "response": data.response[:3000],
+        "model": data.model,
+        "latency_ms": data.latency_ms,
+        "poi_hash": data.poi_hash,
+        "reward_awarded": 0.025,
+    })
+    return {"status": "COMPLETED", "total_reward": rec["total_reward"], "next_challenge": nxt}
 
 
 @app.get("/api/payouts")

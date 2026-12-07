@@ -36,6 +36,9 @@ module.exports = async (req, res) => {
           unpaid_points: Number(Math.max(0, totalMined - paid).toFixed(4)),
           wallet_verified: Boolean(m.wallet_verified),
           verified_cluster: m.verified_cluster || null,
+          supports_llm: Boolean(m.supports_llm),
+          llm_model: m.llm_model || null,
+          jobs_completed: Number(m.jobs_completed || 0),
           epochs: Number(m.epochs || 0),
           online,
           last_seen: m.last_seen || null

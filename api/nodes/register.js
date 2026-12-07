@@ -47,6 +47,8 @@ module.exports = async (req, res) => {
     const engineMode = sanitizeText(body.engine_mode, 64, 'Tensor Matrix Compute');
     const vramGb = Number(clampNumber(body.vram_gb, 0, 1024, 0).toFixed(2));
     const cuda = Boolean(body.cuda);
+    const supportsLlm = Boolean(body.supports_llm);
+    const llmModel = sanitizeText(body.llm_model, 64, null);
 
     const record = existing
       ? {
@@ -56,6 +58,8 @@ module.exports = async (req, res) => {
           engine_mode: engineMode,
           vram_gb: vramGb,
           cuda,
+          supports_llm: supportsLlm,
+          llm_model: llmModel,
           wallet_verified: true,
           verified_cluster: 'solana-ed25519',
           wallet_verified_at: existing.wallet_verified_at || nowIso,
@@ -70,6 +74,8 @@ module.exports = async (req, res) => {
           engine_mode: engineMode,
           vram_gb: vramGb,
           cuda,
+          supports_llm: supportsLlm,
+          llm_model: llmModel,
           wallet_verified: true,
           verified_cluster: 'solana-ed25519',
           wallet_verified_at: nowIso,
@@ -77,6 +83,7 @@ module.exports = async (req, res) => {
           total_reward: 0,
           paid_reward: 0,
           epochs: 0,
+          jobs_completed: 0,
           last_job_id: null,
           last_poi_hash: null,
           active_challenge: challenge,

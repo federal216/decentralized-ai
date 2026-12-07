@@ -6,11 +6,50 @@ const {
   isValidSolanaWallet,
   sanitizeText,
   clampNumber,
+  putJsonBlob,
+  listJsonBlobs,
   getMinerRecord,
   saveMinerRecord,
   createPoiChallenge,
   verifyPoiChallengeSolution
 } = require('../_lib/store');
+
+async function claimMatchingPendingJob(wallet, nodeId, hardware, supportsLlm) {
+  try {
+    const jobs = await listJsonBlobs('jobs/', 25);
+    const nowMs = Date.now();
+    const candidates = jobs
+      .filter((j) =>
+        j &&
+        j.status === 'QUEUED' &&
+        nowMs <= Number(j.expires_at || 0) &&
+        (j.task_type === 'tensor_compute' || (j.task_type === 'llm_prompt' && supportsLlm))
+      )
+      .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+
+    if (!candidates.length) return null;
+    const picked = candidates[0];
+    const processing = {
+      ...picked,
+      status: 'PROCESSING',
+      assigned_wallet: wallet,
+      assigned_node_id: nodeId,
+      assigned_hardware: hardware,
+      claimed_at: new Date(nowMs).toISOString(),
+      expires_at: nowMs + 90 * 1000
+    };
+    await putJsonBlob(`jobs/${picked.job_id}.json`, processing);
+    return {
+      job_id: picked.job_id,
+      task_type: picked.task_type || 'llm_prompt',
+      prompt: picked.prompt,
+      matrix_size: picked.matrix_size || null,
+      matrix_seed: picked.matrix_seed || null
+    };
+  } catch {
+    return null;
+  }
+}
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -95,6 +134,8 @@ module.exports = async (req, res) => {
     const engineMode = sanitizeText(body.engine_mode, 64, existing.engine_mode || 'Tensor Matrix Compute');
     const vramGb = Number(clampNumber(body.vram_gb, 0, 1024, existing.vram_gb || 0).toFixed(2));
     const cuda = body.cuda !== undefined ? Boolean(body.cuda) : Boolean(existing.cuda);
+    const supportsLlm = body.supports_llm !== undefined ? Boolean(body.supports_llm) : Boolean(existing.supports_llm);
+    const llmModel = body.llm_model !== undefined ? sanitizeText(body.llm_model, 64, null) : (existing.llm_model || null);
     const nodeId = existing.node_id ||
       ('0x' + crypto.createHash('sha256').update(wallet).digest('hex').slice(0, 16).toUpperCase());
 
@@ -111,6 +152,8 @@ module.exports = async (req, res) => {
       engine_mode: engineMode,
       vram_gb: vramGb,
       cuda,
+      supports_llm: supportsLlm,
+      llm_model: llmModel,
       tflops,
       total_reward: Number((prevTotal + reward).toFixed(4)),
       paid_reward: prevPaid,
@@ -123,7 +166,10 @@ module.exports = async (req, res) => {
       last_heartbeat_at: nowIso
     };
 
-    await saveMinerRecord(updated);
+    const [_, pendingJob] = await Promise.all([
+      saveMinerRecord(updated),
+      claimMatchingPendingJob(wallet, nodeId, hardware, supportsLlm)
+    ]);
 
     return res.status(200).json({
       status: 'ACK',
@@ -135,7 +181,8 @@ module.exports = async (req, res) => {
       unpaid_reward: Number(Math.max(0, updated.total_reward - updated.paid_reward).toFixed(4)),
       epochs: updated.epochs,
       accepted_poi_hash: poiHash,
-      next_challenge: nextChallenge
+      next_challenge: nextChallenge,
+      pending_job: pendingJob
     });
   } catch (err) {
     return res.status(500).json({

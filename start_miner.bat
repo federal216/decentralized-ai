@@ -5,7 +5,7 @@ cls
 
 echo ===============================================================================
 echo       DECENTRALIZED AI ($DEAI) - TESTNET COMPUTE WORKER LAUNCHER
-echo          Live Testnet Ledger Sync + Real Local Hardware Compute
+echo          Works on ANY Old PC (CPU) or GPU + Live Mesh Dispatch
 echo ===============================================================================
 echo.
 

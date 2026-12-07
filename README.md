@@ -5,8 +5,8 @@
 [![Live API](https://img.shields.io/badge/Testnet%20API-Vercel%20Live-black?logo=vercel)](https://decentralized-ai-beta.vercel.app/api/telemetry)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **Early-stage open-source Solana Devnet prototype uniting consumer GPUs & CPUs for verifiable local AI/tensor compute.**  
-> Currently in **Devnet Testnet** phase — no Mainnet token or public liquidity pool exists yet.
+> **Early-stage open-source Solana Devnet prototype uniting any PC (CPU, old laptops, Mac, Linux) & GPUs for verifiable AI/tensor compute.**  
+> Currently in **Devnet Testnet** phase — no Mainnet token or public liquidity pool exists yet. Zero GPU, zero SOL balance, and zero email required to join!
 
 ---
 
@@ -36,6 +36,7 @@ python scripts/worker_node.py --wallet <YOUR_SOLANA_WALLET_ADDRESS>
 * **Vercel Mirror & API Base:** [decentralized-ai-beta.vercel.app](https://decentralized-ai-beta.vercel.app/)
 * **Live Telemetry JSON:** [`GET /api/telemetry`](https://decentralized-ai-beta.vercel.app/api/telemetry)
 * **Live Leaderboard JSON:** [`GET /api/nodes/leaderboard`](https://decentralized-ai-beta.vercel.app/api/nodes/leaderboard)
+* **Live Mesh Job Dispatch:** [`POST /api/jobs/submit`](https://decentralized-ai-beta.vercel.app/api/jobs/submit) & [`GET /api/jobs/status?recent=1`](https://decentralized-ai-beta.vercel.app/api/jobs/status?recent=1)
 * **Auto-Payout Schedule JSON:** [`GET /api/payouts`](https://decentralized-ai-beta.vercel.app/api/payouts) *(Runs 1st of every month at 00:00 UTC)*
 * **Whitepaper v2.0:** [whitepaper.html](https://federal216.github.io/decentralized-ai/whitepaper.html)
 * **Litepaper:** [litepaper.md](litepaper.md)
