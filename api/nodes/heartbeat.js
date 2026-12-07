@@ -47,8 +47,8 @@ module.exports = async (req, res) => {
           epochs: existing.epochs || 0
         });
       }
-      const prevSeenMs = Date.parse(existing.last_seen || '');
-      if (Number.isFinite(prevSeenMs) && nowMs - prevSeenMs < HEARTBEAT_COOLDOWN_MS && (existing.epochs || 0) > 0) {
+      const prevHbMs = Date.parse(existing.last_heartbeat_at || '');
+      if (Number.isFinite(prevHbMs) && nowMs - prevHbMs < HEARTBEAT_COOLDOWN_MS) {
         return res.status(429).json({
           status: 'RATE_LIMITED',
           wallet,
@@ -84,7 +84,8 @@ module.exports = async (req, res) => {
       last_job_id: jobId,
       last_poi_hash: poiHash,
       first_seen: (existing && existing.first_seen) || nowIso,
-      last_seen: nowIso
+      last_seen: nowIso,
+      last_heartbeat_at: nowIso
     };
 
     await saveMinerRecord(updated);
