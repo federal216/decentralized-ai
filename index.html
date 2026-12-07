@@ -281,10 +281,28 @@
           <span>REAL-TIME PERSISTENT LEDGER (VERCEL BLOB)</span>
         </div>
         <h3 class="text-2xl font-black text-white">Live Testnet Leaderboard</h3>
-        <p class="text-xs text-zinc-400 mt-1">Only real wallets registered via <code class="text-emerald-400">worker_node.py</code> appear here.</p>
+        <p class="text-xs text-zinc-400 mt-1">Only Solana-verified wallets passing on-chain activity &amp; PoI challenge checks appear here.</p>
       </div>
       <div class="flex items-center gap-2">
         <input id="wallet-filter" type="text" oninput="renderLeaderboard()" placeholder="Filter by Solana wallet..." class="px-3.5 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500/50 w-64">
+      </div>
+    </div>
+
+    <!-- Automated Monthly Settlement Schedule Banner -->
+    <div class="mb-5 p-4 rounded-2xl bg-zinc-900/70 border border-cyan-500/20 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+      <div class="flex items-center gap-2.5 text-zinc-300">
+        <i data-lucide="calendar-clock" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+        <span>
+          <strong class="text-white">Auto-Settlement:</strong>
+          <span class="text-cyan-400">1st of Every Month (00:00 UTC)</span>
+          <span class="text-zinc-500 mx-1">&bull;</span>
+          Next Run: <span id="payout-next-date" class="text-emerald-400">1st @ 00:00 UTC</span>
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-4 text-[11px] text-zinc-400">
+        <span>Monthly Pool: <strong id="payout-pool" class="text-white">10,416 $DEAI</strong></span>
+        <span>Verified Eligible: <strong id="payout-eligible" class="text-emerald-400">--</strong></span>
+        <span>Unpaid Pts: <strong id="payout-unpaid" class="text-cyan-400">--</strong></span>
       </div>
     </div>
 
@@ -544,11 +562,14 @@
         const badge = m.online
           ? '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">ONLINE</span>'
           : '<span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px]">IDLE</span>';
+        const verifiedTag = m.wallet_verified
+          ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[9px] font-bold border border-cyan-500/20" title="Verified via Solana RPC">CHAIN ✔</span>'
+          : '';
         return `
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3 px-4 font-bold text-white">#${m.rank}</td>
             <td class="py-3 px-4">${badge}</td>
-            <td class="py-3 px-4 text-emerald-300" title="${escapeHtml(m.wallet)}">${escapeHtml(m.wallet_short)}</td>
+            <td class="py-3 px-4 text-emerald-300" title="${escapeHtml(m.wallet)}">${escapeHtml(m.wallet_short)}${verifiedTag}</td>
             <td class="py-3 px-4 text-zinc-300">${escapeHtml(m.hardware)}</td>
             <td class="py-3 px-4 text-cyan-400">${escapeHtml(m.engine_mode)}</td>
             <td class="py-3 px-4 text-zinc-300">${Number(m.tflops || 0).toFixed(3)}</td>
@@ -562,9 +583,10 @@
     async function syncLiveTelemetry() {
       let gotTelemetry = false;
       try {
-        const [telRes, lbRes] = await Promise.all([
+        const [telRes, lbRes, payRes] = await Promise.all([
           fetch(`${API_BASE}/api/telemetry`, { signal: AbortSignal.timeout(5000) }),
-          fetch(`${API_BASE}/api/nodes/leaderboard`, { signal: AbortSignal.timeout(5000) })
+          fetch(`${API_BASE}/api/nodes/leaderboard`, { signal: AbortSignal.timeout(5000) }),
+          fetch(`${API_BASE}/api/payouts`, { signal: AbortSignal.timeout(5000) }).catch(() => null)
         ]);
 
         if (telRes.ok) {
@@ -585,6 +607,18 @@
           const lb = await lbRes.json();
           latestLeaders = lb.leaders || [];
           renderLeaderboard();
+        }
+
+        if (payRes && payRes.ok) {
+          const p = await payRes.json();
+          if (p.next_payout_utc) {
+            document.getElementById('payout-next-date').innerText = p.next_payout_utc.slice(0, 10) + ' 00:00 UTC';
+          }
+          if (p.monthly_pool_budget != null) {
+            document.getElementById('payout-pool').innerText = `${Number(p.monthly_pool_budget).toLocaleString()} $DEAI`;
+          }
+          document.getElementById('payout-eligible').innerText = (p.eligible_verified_miners ?? 0).toLocaleString();
+          document.getElementById('payout-unpaid').innerText = Number(p.total_unpaid_points || 0).toFixed(4);
         }
       } catch (e) {
         // Fallback to direct Solana Devnet RPC below

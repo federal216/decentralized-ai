@@ -1,10 +1,12 @@
 const {
   TOKEN_MINT,
   ONLINE_WINDOW_MS,
+  MONTHLY_POOL_BUDGET,
   hasBlobCredentials,
   setCors,
   listAllMiners,
-  fetchSolanaDevnetInfo
+  fetchSolanaDevnetInfo,
+  getNextFirstOfMonthIso
 } = require('./_lib/store');
 
 module.exports = async (req, res) => {
@@ -23,6 +25,7 @@ module.exports = async (req, res) => {
       const seenMs = Date.parse(m.last_seen || '');
       return Number.isFinite(seenMs) && now - seenMs <= ONLINE_WINDOW_MS;
     });
+    const verifiedMiners = miners.filter((m) => m.wallet_verified === true);
 
     const activeComputeTflops = Number(
       activeMiners.reduce((acc, m) => acc + (Number(m.tflops) || 0), 0).toFixed(2)
@@ -43,9 +46,13 @@ module.exports = async (req, res) => {
       devnet_supply: chain.supplyUi ? Number(chain.supplyUi).toLocaleString('en-US') : '1,000,000',
       active_gpu_nodes: activeMiners.length,
       registered_miners: miners.length,
+      verified_miners: verifiedMiners.length,
       mesh_compute_tflops: activeComputeTflops,
       total_mined_rewards: totalMinedRewards,
       total_epochs: totalEpochs,
+      payout_schedule: '0 0 1 * *',
+      next_payout_utc: getNextFirstOfMonthIso(),
+      monthly_pool_budget: MONTHLY_POOL_BUDGET,
       hard_supply_cap: '1,000,000 $DEAI',
       founder_vesting: '500,000 $DEAI (Planned 1-Yr Cliff + 10%/Yr on Mainnet)',
       timestamp: new Date().toISOString()

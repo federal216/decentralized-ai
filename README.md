@@ -36,9 +36,19 @@ python scripts/worker_node.py --wallet <YOUR_SOLANA_WALLET_ADDRESS>
 * **Vercel Mirror & API Base:** [decentralized-ai-beta.vercel.app](https://decentralized-ai-beta.vercel.app/)
 * **Live Telemetry JSON:** [`GET /api/telemetry`](https://decentralized-ai-beta.vercel.app/api/telemetry)
 * **Live Leaderboard JSON:** [`GET /api/nodes/leaderboard`](https://decentralized-ai-beta.vercel.app/api/nodes/leaderboard)
+* **Auto-Payout Schedule JSON:** [`GET /api/payouts`](https://decentralized-ai-beta.vercel.app/api/payouts) *(Runs 1st of every month at 00:00 UTC)*
 * **Whitepaper v2.0:** [whitepaper.html](https://federal216.github.io/decentralized-ai/whitepaper.html)
 * **Litepaper:** [litepaper.md](litepaper.md)
 * **Founder X:** [@ibrahimkarakoc_](https://x.com/ibrahimkarakoc_)
+
+---
+
+## 🛡️ Anti-Bot Verification & Automated Monthly Settlement
+
+* **Automatic Solana Wallet Check:** Every registered wallet must be a valid Ed25519 curve key with on-chain activity (`>= 0.001 SOL` or `>= 1` tx on Solana Mainnet or Devnet) — empty bot wallets are automatically rejected (`403`).
+* **Single-Use PoI Challenge:** Each epoch requires solving a server-issued nonce challenge alongside local hardware compute.
+* **IP Sybil Protection:** Max 5 distinct wallets registered per IP within 24 hours.
+* **1st-of-Month Auto-Payout (`0 0 1 * *`):** On the 1st of every month at `00:00 UTC`, Vercel Cron calculates verified proportional `$DEAI` shares against the monthly pool (`10,416 $DEAI` Year-1 rate) and executes SPL transfers automatically when the Payout Vault is funded.
 
 ---
 

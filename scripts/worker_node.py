@@ -60,14 +60,23 @@ def print_banner():
     print(banner)
 
 
-def http_json(url, payload=None, timeout=5.0):
+def http_json(url, payload=None, timeout=6.0):
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    headers = {"User-Agent": "DecentralizedAI-Worker/2.2.0"}
+    headers = {"User-Agent": "DecentralizedAI-Worker/2.3.0"}
     if data is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", "replace")
+        try:
+            err_json = json.loads(raw)
+            err_json["_http_status"] = e.code
+            return err_json
+        except Exception:
+            return {"_http_status": e.code, "success": False, "error": raw or str(e)}
 
 
 def get_solana_devnet_slot(api_url=None):
@@ -329,31 +338,51 @@ def register_node(api_url, wallet, hardware, vram_gb, has_cuda, engine_mode):
                 "cuda": has_cuda,
                 "engine_mode": engine_mode
             },
-            timeout=6.0
+            timeout=10.0
         )
         return res
     except Exception as ex:
         return {"success": False, "error": str(ex)}
 
 
-def send_heartbeat(api_url, node_id, wallet, tflops, job_id, poi_hash, reward, hardware, vram_gb, has_cuda, engine_mode):
+def solve_poi_challenge(challenge, wallet, poi_hash):
+    """Solve single-use server PoI mathematical challenge to prevent curl replay spoofing."""
+    if not isinstance(challenge, dict) or not challenge.get("nonce"):
+        return None, None
+    nonce = challenge["nonce"]
+    prefix = challenge.get("prefix", "000")
+    counter = 0
+    while True:
+        candidate = str(counter)
+        digest = hashlib.sha256(f"{nonce}:{wallet}:{poi_hash}:{candidate}".encode("utf-8")).hexdigest()
+        if digest.startswith(prefix):
+            return nonce, candidate
+        counter += 1
+
+
+def send_heartbeat(
+    api_url, node_id, wallet, tflops, job_id, poi_hash, reward,
+    hardware, vram_gb, has_cuda, engine_mode,
+    challenge_nonce=None, challenge_solution=None
+):
     try:
-        res = http_json(
-            f"{api_url}/api/nodes/heartbeat",
-            {
-                "node_id": node_id,
-                "wallet": wallet,
-                "tflops": tflops,
-                "job_id": job_id,
-                "poi_hash": poi_hash,
-                "reward": reward,
-                "hardware": hardware,
-                "vram_gb": vram_gb,
-                "cuda": has_cuda,
-                "engine_mode": engine_mode
-            },
-            timeout=6.0
-        )
+        payload = {
+            "node_id": node_id,
+            "wallet": wallet,
+            "tflops": tflops,
+            "job_id": job_id,
+            "poi_hash": poi_hash,
+            "reward": reward,
+            "hardware": hardware,
+            "vram_gb": vram_gb,
+            "cuda": has_cuda,
+            "engine_mode": engine_mode
+        }
+        if challenge_nonce is not None and challenge_solution is not None:
+            payload["challenge_nonce"] = challenge_nonce
+            payload["challenge_solution"] = challenge_solution
+
+        res = http_json(f"{api_url}/api/nodes/heartbeat", payload, timeout=8.0)
         return res
     except Exception as ex:
         return {"status": "OFFLINE", "error": str(ex)}
@@ -392,10 +421,19 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
     reg = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode)
     local_total, history = load_or_init_ledger(wallet_address)
 
+    hard_reject_codes = {"WALLET_UNVERIFIED", "INVALID_WALLET", "IP_WALLET_LIMIT_REACHED"}
+    if not reg.get("success") and reg.get("code") in hard_reject_codes:
+        print(f"\n\033[91m[REJECTED - {reg.get('code')}] {reg.get('error')}\033[0m")
+        if reg.get("code") == "WALLET_UNVERIFIED":
+            print("\033[93m[INFO] Use a Solana wallet with >= 0.001 SOL or 1 past tx (Mainnet or free Devnet faucet: https://faucet.solana.com).\033[0m\n")
+        sys.exit(1)
+
+    active_challenge = reg.get("challenge") if reg.get("success") else None
     if reg.get("success"):
         server_total = float(reg.get("existing_rewards", 0.0))
         total_rewards = max(local_total, server_total)
-        print(f"\033[92m[✔] Node Registered on Live Testnet Ledger!\033[0m ID: \033[94m{node_id}\033[0m (Synced Balance: {server_total:.4f} pts)")
+        cluster_tag = f" | Verified ({reg.get('verified_cluster', 'solana')})" if reg.get("wallet_verified") else ""
+        print(f"\033[92m[✔] Node Registered on Live Testnet Ledger!\033[0m ID: \033[94m{node_id}\033[0m{cluster_tag} (Synced: {server_total:.4f} pts)")
     else:
         total_rewards = local_total
         print(f"\033[93m[!] Remote API unreachable ({reg.get('error', 'unknown')}); running in local ledger mode.\033[0m")
@@ -430,6 +468,7 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
             uptime_yield = 0.0005
             epoch_reward = round(min(0.05, max(0.001, uptime_yield + res["work_score"])), 4)
 
+            c_nonce, c_solution = solve_poi_challenge(active_challenge, wallet_address, poi_hash)
             hb = send_heartbeat(
                 api_url=api_url,
                 node_id=node_id,
@@ -441,12 +480,27 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
                 hardware=device_name,
                 vram_gb=vram_gb,
                 has_cuda=has_cuda,
-                engine_mode=res["engine_mode"]
+                engine_mode=res["engine_mode"],
+                challenge_nonce=c_nonce,
+                challenge_solution=c_solution
             )
 
             if hb.get("status") == "ACK":
                 total_rewards = float(hb.get("total_reward", total_rewards + epoch_reward))
+                if hb.get("next_challenge"):
+                    active_challenge = hb["next_challenge"]
                 sync_badge = f"\033[92m[SYNCED Total: {total_rewards:.4f}]\033[0m"
+            elif hb.get("status") == "DUPLICATE_PROOF" and hb.get("next_challenge"):
+                active_challenge = hb["next_challenge"]
+                sync_badge = f"\033[93m[DUP Total: {total_rewards:.4f}]\033[0m"
+            elif hb.get("status") == "REJECTED":
+                if hb.get("next_challenge"):
+                    active_challenge = hb["next_challenge"]
+                else:
+                    refreshed = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode)
+                    if refreshed.get("success") and refreshed.get("challenge"):
+                        active_challenge = refreshed["challenge"]
+                sync_badge = f"\033[91m[REJECTED: {hb.get('code', 'VERIFY')}]\033[0m"
             else:
                 total_rewards = round(total_rewards + epoch_reward, 4)
                 sync_badge = f"\033[93m[LOCAL Total: {total_rewards:.4f}]\033[0m"

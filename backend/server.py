@@ -8,8 +8,9 @@ import re
 import time
 import json
 import hashlib
+import secrets
 import urllib.request
-from typing import Dict
+from typing import Dict, Optional
 from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -55,6 +56,29 @@ class NodeHeartbeat(BaseModel):
     engine_mode: str = "Tensor Matrix Compute"
     vram_gb: float = 0.0
     cuda: bool = False
+    challenge_nonce: Optional[str] = None
+    challenge_solution: Optional[str] = None
+
+
+def create_challenge():
+    now_ms = int(time.time() * 1000)
+    return {
+        "nonce": secrets.token_hex(16),
+        "prefix": "000",
+        "issued_at": now_ms,
+        "expires_at": now_ms + 600_000,
+    }
+
+
+def verify_challenge(challenge: Optional[dict], wallet: str, poi_hash: str, nonce: Optional[str], solution: Optional[str]) -> bool:
+    if not challenge or not nonce or nonce != challenge.get("nonce"):
+        return False
+    if int(time.time() * 1000) > int(challenge.get("expires_at", 0)):
+        return False
+    if not solution or len(solution) > 32:
+        return False
+    digest = hashlib.sha256(f"{nonce}:{wallet}:{poi_hash}:{solution.strip()}".encode("utf-8")).hexdigest()
+    return digest.startswith(challenge.get("prefix", "000"))
 
 
 def fetch_live_solana_info():
@@ -141,11 +165,15 @@ def register_node(data: NodeRegistration):
     now_ts = time.time()
     now_iso = datetime.now(timezone.utc).isoformat()
 
+    challenge = create_challenge()
     if existing:
         existing["hardware"] = data.hardware[:96]
         existing["engine_mode"] = data.engine_mode[:64]
         existing["vram_gb"] = round(max(0.0, min(1024.0, data.vram_gb)), 2)
         existing["cuda"] = bool(data.cuda)
+        existing["wallet_verified"] = True
+        existing["verified_cluster"] = "local-dev"
+        existing["active_challenge"] = challenge
         existing["last_seen_ts"] = now_ts
         existing["last_seen"] = now_iso
     else:
@@ -156,10 +184,14 @@ def register_node(data: NodeRegistration):
             "engine_mode": data.engine_mode[:64],
             "vram_gb": round(max(0.0, min(1024.0, data.vram_gb)), 2),
             "cuda": bool(data.cuda),
+            "wallet_verified": True,
+            "verified_cluster": "local-dev",
             "tflops": 0.0,
             "total_reward": 0.0,
+            "paid_reward": 0.0,
             "epochs": 0,
             "last_poi_hash": None,
+            "active_challenge": challenge,
             "last_seen_ts": now_ts,
             "last_seen": now_iso,
         }
@@ -169,8 +201,11 @@ def register_node(data: NodeRegistration):
         "success": True,
         "node_id": node_id,
         "wallet": wallet,
+        "wallet_verified": True,
+        "verified_cluster": "local-dev",
         "existing_rewards": round(rec["total_reward"], 4),
         "epochs": rec["epochs"],
+        "challenge": challenge,
         "message": "Node registered on local DecentralizedAI Testnet Ledger"
     }
 
@@ -189,33 +224,30 @@ def heartbeat(data: NodeHeartbeat):
     tflops = round(max(0.0, min(500.0, float(data.tflops))), 3)
 
     rec = ACTIVE_NODES.get(wallet)
-    if rec and rec.get("last_poi_hash") == data.poi_hash:
-        return {"status": "DUPLICATE_PROOF", "wallet": wallet, "total_reward": round(rec["total_reward"], 4)}
-
     if not rec:
-        node_id = "0x" + hashlib.sha256(wallet.encode()).hexdigest()[:16].upper()
-        rec = {
-            "wallet": wallet,
-            "node_id": node_id,
-            "hardware": data.hardware[:96],
-            "engine_mode": data.engine_mode[:64],
-            "vram_gb": round(max(0.0, min(1024.0, data.vram_gb)), 2),
-            "cuda": bool(data.cuda),
-            "tflops": tflops,
-            "total_reward": 0.0,
-            "epochs": 0,
-            "last_poi_hash": None,
-            "last_seen_ts": now_ts,
-            "last_seen": now_iso,
-        }
-        ACTIVE_NODES[wallet] = rec
+        raise HTTPException(status_code=403, detail="Wallet not registered. Call /api/nodes/register first.")
 
+    if rec.get("last_poi_hash") == data.poi_hash:
+        return {
+            "status": "DUPLICATE_PROOF",
+            "wallet": wallet,
+            "total_reward": round(rec["total_reward"], 4),
+            "next_challenge": rec.get("active_challenge") or create_challenge(),
+        }
+
+    if not verify_challenge(rec.get("active_challenge"), wallet, data.poi_hash, data.challenge_nonce, data.challenge_solution):
+        fresh = create_challenge()
+        rec["active_challenge"] = fresh
+        raise HTTPException(status_code=403, detail="PoI challenge verification failed.")
+
+    next_challenge = create_challenge()
     rec["total_reward"] = round(rec["total_reward"] + reward, 4)
     rec["epochs"] += 1
     rec["tflops"] = tflops
     rec["hardware"] = data.hardware[:96]
     rec["engine_mode"] = data.engine_mode[:64]
     rec["last_poi_hash"] = data.poi_hash
+    rec["active_challenge"] = next_challenge
     rec["last_seen_ts"] = now_ts
     rec["last_seen"] = now_iso
 
@@ -226,7 +258,27 @@ def heartbeat(data: NodeHeartbeat):
         "accepted_reward": reward,
         "total_reward": rec["total_reward"],
         "epochs": rec["epochs"],
-        "accepted_poi_hash": data.poi_hash
+        "accepted_poi_hash": data.poi_hash,
+        "next_challenge": next_challenge
+    }
+
+
+@app.get("/api/payouts")
+def get_payouts():
+    now = datetime.now(timezone.utc)
+    next_month = datetime(now.year + (1 if now.month == 12 else 0), 1 if now.month == 12 else now.month + 1, 1, tzinfo=timezone.utc)
+    verified = [m for m in ACTIVE_NODES.values() if m.get("wallet_verified")]
+    unpaid = round(sum(max(0.0, m.get("total_reward", 0.0) - m.get("paid_reward", 0.0)) for m in verified), 4)
+    return {
+        "schedule": "0 0 1 * *",
+        "schedule_human": "1st of every month at 00:00 UTC",
+        "next_payout_utc": next_month.isoformat().replace("+00:00", "Z"),
+        "token_mint": TOKEN_MINT,
+        "monthly_pool_budget": 10416,
+        "vault_configured": False,
+        "eligible_verified_miners": len(verified),
+        "total_unpaid_points": unpaid,
+        "recent_batches": []
     }
 
 

@@ -1,15 +1,27 @@
+const crypto = require('crypto');
+const { PublicKey } = require('@solana/web3.js');
 const { put, list, get } = require('@vercel/blob');
 
 const TOKEN_MINT = 'HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL';
-const SOLANA_DEVNET_RPC = 'https://api.devnet.solana.com';
+const SOLANA_MAINNET_RPC = process.env.SOLANA_MAINNET_RPC || 'https://api.mainnet-beta.solana.com';
+const SOLANA_DEVNET_RPC = process.env.SOLANA_DEVNET_RPC || 'https://api.devnet.solana.com';
 const BASE58_WALLET_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
 const ONLINE_WINDOW_MS = 120 * 1000;
 const HEARTBEAT_COOLDOWN_MS = 1500;
 const MAX_REWARD_PER_HEARTBEAT = 0.05;
 const CACHE_TTL_MS = 3500;
 
+const MIN_VERIFY_LAMPORTS = 1_000_000; // 0.001 SOL
+const WALLET_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const CHALLENGE_TTL_MS = 10 * 60 * 1000;
+const CHALLENGE_PREFIX = '000';
+const MAX_WALLETS_PER_IP_24H = 5;
+const IP_WINDOW_MS = 24 * 60 * 60 * 1000;
+const MONTHLY_POOL_BUDGET = Number(process.env.DEAI_MONTHLY_POOL || 10416);
+
 // In-memory fallback when running locally without Blob credentials
-const memoryMiners = new Map();
+const memoryJsonStore = new Map();
 let cachedMiners = null;
 let cachedAt = 0;
 
@@ -28,7 +40,15 @@ function setCors(res) {
 }
 
 function isValidSolanaWallet(wallet) {
-  return typeof wallet === 'string' && BASE58_WALLET_RE.test(wallet.trim());
+  if (typeof wallet !== 'string') return false;
+  const trimmed = wallet.trim();
+  if (!BASE58_WALLET_RE.test(trimmed)) return false;
+  try {
+    const pk = new PublicKey(trimmed);
+    return PublicKey.isOnCurve(pk.toBytes());
+  } catch {
+    return false;
+  }
 }
 
 function shortenWallet(wallet) {
@@ -56,15 +76,12 @@ async function streamToText(stream) {
   return Buffer.concat(chunks).toString('utf-8');
 }
 
-async function getMinerRecord(wallet) {
+async function getJsonBlob(pathname) {
   if (!hasBlobCredentials()) {
-    return memoryMiners.get(wallet) || null;
+    return memoryJsonStore.get(pathname) || null;
   }
   try {
-    const res = await get(`miners/${wallet}.json`, {
-      access: 'private',
-      useCache: false
-    });
+    const res = await get(pathname, { access: 'private', useCache: false });
     if (!res || res.statusCode !== 200 || !res.stream) return null;
     const raw = await streamToText(res.stream);
     return JSON.parse(raw);
@@ -76,16 +93,16 @@ async function getMinerRecord(wallet) {
   }
 }
 
-async function saveMinerRecord(record) {
-  cachedMiners = null;
-  cachedAt = 0;
-
+async function putJsonBlob(pathname, payload) {
+  if (pathname.startsWith('miners/')) {
+    cachedMiners = null;
+    cachedAt = 0;
+  }
   if (!hasBlobCredentials()) {
-    memoryMiners.set(record.wallet, record);
+    memoryJsonStore.set(pathname, payload);
     return;
   }
-
-  await put(`miners/${record.wallet}.json`, JSON.stringify(record), {
+  await put(pathname, JSON.stringify(payload), {
     access: 'private',
     addRandomSuffix: false,
     allowOverwrite: true,
@@ -94,26 +111,22 @@ async function saveMinerRecord(record) {
   });
 }
 
-async function listAllMiners() {
-  const now = Date.now();
-  if (cachedMiners && now - cachedAt < CACHE_TTL_MS) {
-    return cachedMiners;
-  }
-
+async function listJsonBlobs(prefix, maxCount = 500) {
   if (!hasBlobCredentials()) {
-    const arr = Array.from(memoryMiners.values());
-    cachedMiners = arr;
-    cachedAt = now;
-    return arr;
+    const arr = [];
+    for (const [k, v] of memoryJsonStore.entries()) {
+      if (k.startsWith(prefix)) arr.push(v);
+    }
+    return arr.slice(0, maxCount);
   }
 
   const allBlobs = [];
   let cursor;
   do {
-    const page = await list({ prefix: 'miners/', limit: 200, cursor });
+    const page = await list({ prefix, limit: 200, cursor });
     allBlobs.push(...page.blobs);
     cursor = page.hasMore ? page.cursor : undefined;
-  } while (cursor && allBlobs.length < 500);
+  } while (cursor && allBlobs.length < maxCount);
 
   const records = [];
   const batchSize = 20;
@@ -132,62 +145,234 @@ async function listAllMiners() {
       })
     );
     for (const item of loaded) {
-      if (item && item.wallet) records.push(item);
+      if (item) records.push(item);
     }
   }
-
-  cachedMiners = records;
-  cachedAt = now;
   return records;
 }
 
-async function fetchSolanaDevnetInfo() {
+async function getMinerRecord(wallet) {
+  return getJsonBlob(`miners/${wallet}.json`);
+}
+
+async function saveMinerRecord(record) {
+  return putJsonBlob(`miners/${record.wallet}.json`, record);
+}
+
+async function listAllMiners() {
+  const now = Date.now();
+  if (cachedMiners && now - cachedAt < CACHE_TTL_MS) {
+    return cachedMiners;
+  }
+  const rows = (await listJsonBlobs('miners/', 500)).filter((m) => m && m.wallet);
+  cachedMiners = rows;
+  cachedAt = now;
+  return rows;
+}
+
+async function listPayoutBatches() {
+  const rows = (await listJsonBlobs('payouts/', 100)).filter((p) => p && p.period);
+  return rows.sort((a, b) => String(b.period).localeCompare(String(a.period)));
+}
+
+async function rpcCall(rpcUrl, method, params = [], timeoutMs = 4000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const [slotRes, supplyRes] = await Promise.all([
-      fetch(SOLANA_DEVNET_RPC, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getSlot' }),
-        signal: controller.signal
-      }),
-      fetch(SOLANA_DEVNET_RPC, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'getTokenSupply', params: [TOKEN_MINT] }),
-        signal: controller.signal
-      })
-    ]);
-
-    const slotJson = slotRes.ok ? await slotRes.json() : null;
-    const supplyJson = supplyRes.ok ? await supplyRes.json() : null;
-    const slot = slotJson && typeof slotJson.result === 'number' ? slotJson.result : null;
-    const supplyUi = supplyJson && supplyJson.result && supplyJson.result.value
-      ? supplyJson.result.value.uiAmountString || String(supplyJson.result.value.uiAmount || '1000000')
-      : null;
-
-    return { slot, supplyUi };
+    const res = await fetch(rpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal: controller.signal
+    });
+    if (!res.ok) return { ok: false };
+    const json = await res.json();
+    if (json.error) return { ok: false };
+    return { ok: true, result: json.result };
   } catch {
-    return { slot: null, supplyUi: null };
+    return { ok: false };
   } finally {
     clearTimeout(timer);
   }
 }
 
+async function checkClusterActivity(rpcUrl, wallet) {
+  const [balRes, sigRes] = await Promise.all([
+    rpcCall(rpcUrl, 'getBalance', [wallet, { commitment: 'confirmed' }], 4500),
+    rpcCall(rpcUrl, 'getSignaturesForAddress', [wallet, { limit: 1 }], 4500)
+  ]);
+
+  if (!balRes.ok && !sigRes.ok) {
+    return { ok: false, hasActivity: false, balanceLamports: 0, txCount: 0 };
+  }
+
+  const balanceLamports = balRes.ok && balRes.result && typeof balRes.result.value === 'number'
+    ? balRes.result.value
+    : 0;
+  const txCount = sigRes.ok && Array.isArray(sigRes.result) ? sigRes.result.length : 0;
+  const hasActivity = balanceLamports >= MIN_VERIFY_LAMPORTS || txCount > 0;
+  return { ok: true, hasActivity, balanceLamports, txCount };
+}
+
+async function verifySolanaWalletOnChain(wallet) {
+  const [mainnet, devnet] = await Promise.all([
+    checkClusterActivity(SOLANA_MAINNET_RPC, wallet),
+    checkClusterActivity(SOLANA_DEVNET_RPC, wallet)
+  ]);
+
+  const checkedAt = new Date().toISOString();
+  if (mainnet.hasActivity || devnet.hasActivity) {
+    const cluster = mainnet.hasActivity && devnet.hasActivity
+      ? 'mainnet+devnet'
+      : (mainnet.hasActivity ? 'mainnet' : 'devnet');
+    return {
+      status: 'VERIFIED',
+      verified: true,
+      cluster,
+      mainnet_sol: Number((mainnet.balanceLamports / 1e9).toFixed(4)),
+      devnet_sol: Number((devnet.balanceLamports / 1e9).toFixed(4)),
+      checked_at: checkedAt
+    };
+  }
+
+  if (!mainnet.ok && !devnet.ok) {
+    return { status: 'RPC_ERROR', verified: false, checked_at: checkedAt };
+  }
+
+  return {
+    status: 'EMPTY',
+    verified: false,
+    mainnet_sol: Number((mainnet.balanceLamports / 1e9).toFixed(4)),
+    devnet_sol: Number((devnet.balanceLamports / 1e9).toFixed(4)),
+    checked_at: checkedAt
+  };
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  const raw = typeof fwd === 'string' && fwd.length
+    ? fwd.split(',')[0].trim()
+    : (req.headers['x-real-ip'] || (req.socket && req.socket.remoteAddress) || 'unknown');
+  return String(raw).replace(/^::ffff:/, '').split(':')[0] || 'unknown';
+}
+
+async function checkAndRecordIpWallet(req, wallet) {
+  const ip = getClientIp(req);
+  if (!ip || ip === 'unknown' || ip === '127.0.0.1') {
+    return { allowed: true, count: 1, limit: MAX_WALLETS_PER_IP_24H };
+  }
+
+  const ipHash = crypto.createHash('sha256').update(`deai-ip:${ip}`).digest('hex').slice(0, 24);
+  const blobPath = `ratelimits/${ipHash}.json`;
+  const now = Date.now();
+
+  let rec;
+  try {
+    rec = (await getJsonBlob(blobPath)) || { wallets: {} };
+  } catch {
+    rec = { wallets: {} };
+  }
+
+  const active = {};
+  for (const [w, ts] of Object.entries(rec.wallets || {})) {
+    if (now - Number(ts) < IP_WINDOW_MS) active[w] = Number(ts);
+  }
+
+  if (active[wallet]) {
+    active[wallet] = now;
+    await putJsonBlob(blobPath, { wallets: active, updated_at: new Date(now).toISOString() });
+    return { allowed: true, count: Object.keys(active).length, limit: MAX_WALLETS_PER_IP_24H };
+  }
+
+  const count = Object.keys(active).length;
+  if (count >= MAX_WALLETS_PER_IP_24H) {
+    return { allowed: false, count, limit: MAX_WALLETS_PER_IP_24H };
+  }
+
+  active[wallet] = now;
+  await putJsonBlob(blobPath, { wallets: active, updated_at: new Date(now).toISOString() });
+  return { allowed: true, count: count + 1, limit: MAX_WALLETS_PER_IP_24H };
+}
+
+function createPoiChallenge() {
+  const now = Date.now();
+  return {
+    nonce: crypto.randomBytes(16).toString('hex'),
+    prefix: CHALLENGE_PREFIX,
+    issued_at: now,
+    expires_at: now + CHALLENGE_TTL_MS
+  };
+}
+
+function verifyPoiChallengeSolution(wallet, challenge, nonce, solution, poiHash) {
+  if (!challenge || typeof challenge.nonce !== 'string') {
+    return { ok: false, reason: 'NO_ACTIVE_CHALLENGE' };
+  }
+  if (typeof nonce !== 'string' || nonce !== challenge.nonce) {
+    return { ok: false, reason: 'CHALLENGE_MISMATCH' };
+  }
+  if (Date.now() > Number(challenge.expires_at || 0)) {
+    return { ok: false, reason: 'CHALLENGE_EXPIRED' };
+  }
+  if (typeof solution !== 'string' || !solution.trim() || solution.length > 32) {
+    return { ok: false, reason: 'INVALID_SOLUTION_FORMAT' };
+  }
+  const digest = crypto
+    .createHash('sha256')
+    .update(`${nonce}:${wallet}:${poiHash}:${solution.trim()}`)
+    .digest('hex');
+  const prefix = challenge.prefix || CHALLENGE_PREFIX;
+  if (!digest.startsWith(prefix)) {
+    return { ok: false, reason: 'INVALID_CHALLENGE_PROOF' };
+  }
+  return { ok: true, digest };
+}
+
+async function fetchSolanaDevnetInfo() {
+  const [slotRes, supplyRes] = await Promise.all([
+    rpcCall(SOLANA_DEVNET_RPC, 'getSlot', [], 3500),
+    rpcCall(SOLANA_DEVNET_RPC, 'getTokenSupply', [TOKEN_MINT], 3500)
+  ]);
+
+  const slot = slotRes.ok && typeof slotRes.result === 'number' ? slotRes.result : null;
+  const supplyUi = supplyRes.ok && supplyRes.result && supplyRes.result.value
+    ? supplyRes.result.value.uiAmountString || String(supplyRes.result.value.uiAmount || '1000000')
+    : null;
+
+  return { slot, supplyUi };
+}
+
+function getNextFirstOfMonthIso(fromDate = new Date()) {
+  const y = fromDate.getUTCFullYear();
+  const m = fromDate.getUTCMonth();
+  return new Date(Date.UTC(y, m + 1, 1, 0, 0, 0)).toISOString();
+}
+
 module.exports = {
   TOKEN_MINT,
+  SOLANA_DEVNET_RPC,
+  SOLANA_MAINNET_RPC,
   ONLINE_WINDOW_MS,
   HEARTBEAT_COOLDOWN_MS,
   MAX_REWARD_PER_HEARTBEAT,
+  WALLET_VERIFY_TTL_MS,
+  MONTHLY_POOL_BUDGET,
   hasBlobCredentials,
   setCors,
   isValidSolanaWallet,
   shortenWallet,
   sanitizeText,
   clampNumber,
+  getJsonBlob,
+  putJsonBlob,
   getMinerRecord,
   saveMinerRecord,
   listAllMiners,
-  fetchSolanaDevnetInfo
+  listPayoutBatches,
+  verifySolanaWalletOnChain,
+  checkAndRecordIpWallet,
+  createPoiChallenge,
+  verifyPoiChallengeSolution,
+  fetchSolanaDevnetInfo,
+  getNextFirstOfMonthIso
 };
