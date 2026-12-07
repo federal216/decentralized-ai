@@ -4,9 +4,9 @@ const {
   setCors,
   listAllMiners,
   listPayoutBatches,
+  calculatePayoutPlan,
   getNextFirstOfMonthIso
 } = require('./_lib/store');
-const { calculatePayoutPlan } = require('./_lib/payout');
 
 module.exports = async (req, res) => {
   setCors(res);

@@ -1,11 +1,61 @@
 const crypto = require('crypto');
-const { PublicKey } = require('@solana/web3.js');
 const { put, list, get } = require('@vercel/blob');
 
 const TOKEN_MINT = 'HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL';
 const SOLANA_MAINNET_RPC = process.env.SOLANA_MAINNET_RPC || 'https://api.mainnet-beta.solana.com';
 const SOLANA_DEVNET_RPC = process.env.SOLANA_DEVNET_RPC || 'https://api.devnet.solana.com';
 const BASE58_WALLET_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const BASE58_MAP = new Map([...BASE58_ALPHABET].map((ch, idx) => [ch, BigInt(idx)]));
+
+const ED25519_P = (1n << 255n) - 19n;
+const modP = (a, m = ED25519_P) => ((a % m) + m) % m;
+function powModP(base, exp, m = ED25519_P) {
+  let res = 1n;
+  let b = modP(base, m);
+  let e = exp;
+  while (e > 0n) {
+    if (e & 1n) res = modP(res * b, m);
+    b = modP(b * b, m);
+    e >>= 1n;
+  }
+  return res;
+}
+const ED25519_D = modP(-121665n * powModP(121666n, ED25519_P - 2n));
+
+function decodeBase58(str) {
+  if (typeof str !== 'string' || !str) return null;
+  let num = 0n;
+  for (const ch of str) {
+    const val = BASE58_MAP.get(ch);
+    if (val === undefined) return null;
+    num = num * 58n + val;
+  }
+  const bytes = [];
+  while (num > 0n) {
+    bytes.push(Number(num & 0xffn));
+    num >>= 8n;
+  }
+  for (const ch of str) {
+    if (ch === '1') bytes.push(0);
+    else break;
+  }
+  return Uint8Array.from(bytes.reverse());
+}
+
+function isOnEd25519Curve(bytes) {
+  if (!bytes || bytes.length !== 32) return false;
+  let y = 0n;
+  for (let i = 0; i < 31; i++) y |= BigInt(bytes[i]) << BigInt(8 * i);
+  y |= BigInt(bytes[31] & 0x7f) << BigInt(8 * 31);
+  if (y >= ED25519_P) return false;
+  const y2 = modP(y * y);
+  const u = modP(y2 - 1n);
+  const v = modP(ED25519_D * y2 + 1n);
+  const x2 = modP(u * powModP(v, ED25519_P - 2n));
+  if (x2 === 0n) return (bytes[31] & 0x80) === 0;
+  return powModP(x2, (ED25519_P - 1n) >> 1n) === 1n;
+}
 
 const ONLINE_WINDOW_MS = 120 * 1000;
 const HEARTBEAT_COOLDOWN_MS = 1500;
@@ -20,7 +70,6 @@ const MAX_WALLETS_PER_IP_24H = 5;
 const IP_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MONTHLY_POOL_BUDGET = Number(process.env.DEAI_MONTHLY_POOL || 10416);
 
-// In-memory fallback when running locally without Blob credentials
 const memoryJsonStore = new Map();
 let cachedMiners = null;
 let cachedAt = 0;
@@ -43,12 +92,8 @@ function isValidSolanaWallet(wallet) {
   if (typeof wallet !== 'string') return false;
   const trimmed = wallet.trim();
   if (!BASE58_WALLET_RE.test(trimmed)) return false;
-  try {
-    const pk = new PublicKey(trimmed);
-    return PublicKey.isOnCurve(pk.toBytes());
-  } catch {
-    return false;
-  }
+  const bytes = decodeBase58(trimmed);
+  return isOnEd25519Curve(bytes);
 }
 
 function shortenWallet(wallet) {
@@ -328,6 +373,43 @@ function verifyPoiChallengeSolution(wallet, challenge, nonce, solution, poiHash)
   return { ok: true, digest };
 }
 
+function calculatePayoutPlan(eligibleEntries, poolBudgetTokens) {
+  const totalUnpaidPoints = Number(
+    eligibleEntries.reduce((acc, item) => acc + item.unpaid_points, 0).toFixed(4)
+  );
+  if (totalUnpaidPoints <= 0 || poolBudgetTokens <= 0) {
+    return { totalUnpaidPoints: 0, totalAllocatedDeai: 0, recipients: [] };
+  }
+
+  const budgetScaled = Math.floor(poolBudgetTokens * 10000);
+  const recipients = [];
+  let sumAllocatedScaled = 0;
+  const BASE_UNITS = 1000000000n;
+
+  for (const entry of eligibleEntries) {
+    const shareScaled = Math.floor((entry.unpaid_points / totalUnpaidPoints) * budgetScaled);
+    if (shareScaled <= 0) continue;
+    sumAllocatedScaled += shareScaled;
+    const allocatedDeai = Number((shareScaled / 10000).toFixed(4));
+    const baseUnits = (BigInt(shareScaled) * BASE_UNITS) / 10000n;
+    recipients.push({
+      wallet: entry.miner.wallet,
+      wallet_short: shortenWallet(entry.miner.wallet),
+      unpaid_points: entry.unpaid_points,
+      allocated_deai: allocatedDeai,
+      base_units: baseUnits.toString(),
+      miner: entry.miner
+    });
+  }
+
+  recipients.sort((a, b) => b.allocated_deai - a.allocated_deai);
+  return {
+    totalUnpaidPoints,
+    totalAllocatedDeai: Number((sumAllocatedScaled / 10000).toFixed(4)),
+    recipients
+  };
+}
+
 async function fetchSolanaDevnetInfo() {
   const [slotRes, supplyRes] = await Promise.all([
     rpcCall(SOLANA_DEVNET_RPC, 'getSlot', [], 3500),
@@ -359,6 +441,7 @@ module.exports = {
   MONTHLY_POOL_BUDGET,
   hasBlobCredentials,
   setCors,
+  decodeBase58,
   isValidSolanaWallet,
   shortenWallet,
   sanitizeText,
@@ -373,6 +456,7 @@ module.exports = {
   checkAndRecordIpWallet,
   createPoiChallenge,
   verifyPoiChallengeSolution,
+  calculatePayoutPlan,
   fetchSolanaDevnetInfo,
   getNextFirstOfMonthIso
 };

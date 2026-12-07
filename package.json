@@ -10,5 +10,8 @@
     "@metaplex-foundation/umi": "^1.6.0",
     "@metaplex-foundation/umi-bundle-defaults": "^1.6.0",
     "@metaplex-foundation/umi-web3js-adapters": "^1.6.0"
+  },
+  "overrides": {
+    "uuid": "^9.0.1"
   }
 }

@@ -1,47 +1,15 @@
 const {
-  Connection,
-  Keypair,
-  PublicKey,
-  Transaction,
-  sendAndConfirmTransaction,
-  LAMPORTS_PER_SOL
-} = require('@solana/web3.js');
-const {
-  getAssociatedTokenAddressSync,
-  createAssociatedTokenAccountIdempotentInstruction,
-  createTransferInstruction,
-  getAccount
-} = require('@solana/spl-token');
-const bs58Mod = require('bs58');
-const {
   TOKEN_MINT,
   SOLANA_DEVNET_RPC,
   MONTHLY_POOL_BUDGET,
+  decodeBase58,
   getJsonBlob,
   putJsonBlob,
   listAllMiners,
   saveMinerRecord,
   verifySolanaWalletOnChain,
-  shortenWallet
+  calculatePayoutPlan
 } = require('./store');
-
-const bs58 = (bs58Mod && bs58Mod.default) || bs58Mod;
-const TOKEN_DECIMALS = 9;
-const BASE_UNITS_PER_TOKEN = 10n ** BigInt(TOKEN_DECIMALS);
-
-function parsePayoutKeypair(rawSecret) {
-  if (!rawSecret || typeof rawSecret !== 'string') return null;
-  const trimmed = rawSecret.trim();
-  if (!trimmed) return null;
-  try {
-    if (trimmed.startsWith('[')) {
-      return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(trimmed)));
-    }
-    return Keypair.fromSecretKey(Uint8Array.from(bs58.decode(trimmed)));
-  } catch {
-    return null;
-  }
-}
 
 async function resolveVerifiedEligibleMiners(miners) {
   const eligible = [];
@@ -72,42 +40,6 @@ async function resolveVerifiedEligibleMiners(miners) {
   return eligible;
 }
 
-function calculatePayoutPlan(eligibleEntries, poolBudgetTokens) {
-  const totalUnpaidPoints = Number(
-    eligibleEntries.reduce((acc, item) => acc + item.unpaid_points, 0).toFixed(4)
-  );
-  if (totalUnpaidPoints <= 0 || poolBudgetTokens <= 0) {
-    return { totalUnpaidPoints: 0, totalAllocatedDeai: 0, recipients: [] };
-  }
-
-  const budgetScaled = Math.floor(poolBudgetTokens * 10000);
-  const recipients = [];
-  let sumAllocatedScaled = 0;
-
-  for (const entry of eligibleEntries) {
-    const shareScaled = Math.floor((entry.unpaid_points / totalUnpaidPoints) * budgetScaled);
-    if (shareScaled <= 0) continue;
-    sumAllocatedScaled += shareScaled;
-    const allocatedDeai = Number((shareScaled / 10000).toFixed(4));
-    const baseUnits = (BigInt(shareScaled) * BASE_UNITS_PER_TOKEN) / 10000n;
-    recipients.push({
-      wallet: entry.miner.wallet,
-      wallet_short: shortenWallet(entry.miner.wallet),
-      unpaid_points: entry.unpaid_points,
-      allocated_deai: allocatedDeai,
-      base_units: baseUnits.toString(),
-      miner: entry.miner
-    });
-  }
-
-  recipients.sort((a, b) => b.allocated_deai - a.allocated_deai);
-  return {
-    totalUnpaidPoints,
-    totalAllocatedDeai: Number((sumAllocatedScaled / 10000).toFixed(4)),
-    recipients
-  };
-}
-
 async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
   const now = new Date();
   const periodKey = period || `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-01`;
@@ -130,23 +62,39 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
 
   const payoutRpc = process.env.SOLANA_PAYOUT_RPC || SOLANA_DEVNET_RPC;
   const payoutMintAddr = process.env.DEAI_PAYOUT_MINT || TOKEN_MINT;
-  const vaultKeypair = parsePayoutKeypair(process.env.DEAI_PAYOUT_SECRET_KEY);
+  const rawSecret = (process.env.DEAI_PAYOUT_SECRET_KEY || '').trim();
 
-  let vaultPubkey = vaultKeypair ? vaultKeypair.publicKey.toBase58() : null;
+  let web3 = null;
+  let spl = null;
+  let vaultKeypair = null;
+  let vaultPubkey = null;
   let vaultSol = 0;
   let vaultDeaiBalance = 0;
   let sourceAta = null;
 
-  if (vaultKeypair) {
-    const connection = new Connection(payoutRpc, 'confirmed');
-    const mintPk = new PublicKey(payoutMintAddr);
-    sourceAta = getAssociatedTokenAddressSync(mintPk, vaultKeypair.publicKey);
-    const [lamports, tokenAcc] = await Promise.all([
-      connection.getBalance(vaultKeypair.publicKey).catch(() => 0),
-      getAccount(connection, sourceAta).catch(() => null)
-    ]);
-    vaultSol = Number((lamports / LAMPORTS_PER_SOL).toFixed(6));
-    vaultDeaiBalance = tokenAcc ? Number(tokenAcc.amount) / 1e9 : 0;
+  if (rawSecret) {
+    web3 = await import('@solana/web3.js');
+    spl = await import('@solana/spl-token');
+    try {
+      const secretBytes = rawSecret.startsWith('[')
+        ? Uint8Array.from(JSON.parse(rawSecret))
+        : decodeBase58(rawSecret);
+      if (secretBytes) {
+        vaultKeypair = web3.Keypair.fromSecretKey(secretBytes);
+        vaultPubkey = vaultKeypair.publicKey.toBase58();
+        const connection = new web3.Connection(payoutRpc, 'confirmed');
+        const mintPk = new web3.PublicKey(payoutMintAddr);
+        sourceAta = spl.getAssociatedTokenAddressSync(mintPk, vaultKeypair.publicKey);
+        const [lamports, tokenAcc] = await Promise.all([
+          connection.getBalance(vaultKeypair.publicKey).catch(() => 0),
+          spl.getAccount(connection, sourceAta).catch(() => null)
+        ]);
+        vaultSol = Number((lamports / web3.LAMPORTS_PER_SOL).toFixed(6));
+        vaultDeaiBalance = tokenAcc ? Number(tokenAcc.amount) / 1e9 : 0;
+      }
+    } catch {
+      vaultKeypair = null;
+    }
   }
 
   const effectivePool = vaultKeypair && vaultDeaiBalance > 0
@@ -179,6 +127,8 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
 
   const canExecuteOnChain = Boolean(
     vaultKeypair &&
+    web3 &&
+    spl &&
     sourceAta &&
     vaultSol >= 0.005 &&
     vaultDeaiBalance >= plan.totalAllocatedDeai &&
@@ -214,27 +164,26 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
     return snapshot;
   }
 
-  // Execute batched SPL token transfers on-chain (max 5 recipients per transaction)
-  const connection = new Connection(payoutRpc, 'confirmed');
-  const mintPk = new PublicKey(payoutMintAddr);
+  const connection = new web3.Connection(payoutRpc, 'confirmed');
+  const mintPk = new web3.PublicKey(payoutMintAddr);
   const txSignatures = [];
   const settledRecipients = [];
   const batchSize = 5;
 
   for (let i = 0; i < plan.recipients.length; i += batchSize) {
     const slice = plan.recipients.slice(i, i + batchSize);
-    const tx = new Transaction();
+    const tx = new web3.Transaction();
     for (const item of slice) {
-      const destOwner = new PublicKey(item.wallet);
-      const destAta = getAssociatedTokenAddressSync(mintPk, destOwner);
+      const destOwner = new web3.PublicKey(item.wallet);
+      const destAta = spl.getAssociatedTokenAddressSync(mintPk, destOwner);
       tx.add(
-        createAssociatedTokenAccountIdempotentInstruction(
+        spl.createAssociatedTokenAccountIdempotentInstruction(
           vaultKeypair.publicKey,
           destAta,
           destOwner,
           mintPk
         ),
-        createTransferInstruction(
+        spl.createTransferInstruction(
           sourceAta,
           destAta,
           vaultKeypair.publicKey,
@@ -243,7 +192,7 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
       );
     }
 
-    const sig = await sendAndConfirmTransaction(connection, tx, [vaultKeypair], {
+    const sig = await web3.sendAndConfirmTransaction(connection, tx, [vaultKeypair], {
       commitment: 'confirmed'
     });
     txSignatures.push(sig);
@@ -297,6 +246,5 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
 
 module.exports = {
   resolveVerifiedEligibleMiners,
-  calculatePayoutPlan,
   runMonthlyPayout
 };
