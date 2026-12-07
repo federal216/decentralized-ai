@@ -6,7 +6,8 @@ const {
   clampNumber,
   putJsonBlob,
   listAllMiners,
-  checkIpActionLimit
+  checkIpActionLimit,
+  executeDeterministicTensorJob
 } = require('../_lib/store');
 
 module.exports = async (req, res) => {
@@ -51,7 +52,7 @@ module.exports = async (req, res) => {
     const onlineLlmNodes = onlineMiners.filter((m) => m.supports_llm === true);
 
     const jobId = `job_${crypto.randomBytes(8).toString('hex')}`;
-    const job = {
+    let job = {
       job_id: jobId,
       task_type: taskType,
       prompt: taskType === 'llm_prompt'
@@ -73,13 +74,18 @@ module.exports = async (req, res) => {
       reward_awarded: 0
     };
 
+    // If 0 community miners are currently online, settle tensor_compute immediately on Vercel Cloud
+    if (taskType === 'tensor_compute' && onlineMiners.length === 0) {
+      job = executeDeterministicTensorJob(job);
+    }
+
     await putJsonBlob(`jobs/${jobId}.json`, job);
 
     return res.status(200).json({
       success: true,
       job_id: jobId,
       task_type: taskType,
-      status: 'QUEUED',
+      status: job.status,
       online_nodes: onlineMiners.length,
       online_llm_nodes: onlineLlmNodes.length,
       expires_in_s: 90

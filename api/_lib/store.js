@@ -367,6 +367,58 @@ function isValidJobId(jobId) {
   return typeof jobId === 'string' && JOB_ID_RE.test(jobId.trim());
 }
 
+function executeDeterministicTensorJob(job) {
+  const size = Math.max(24, Math.min(96, Math.round(Number(job.matrix_size || 48))));
+  const seed = Math.round(Number(job.matrix_seed || 12345));
+  const t0 = Date.now();
+
+  const a = Array.from({ length: size }, (_, i) =>
+    Array.from({ length: size }, (_, j) => Math.sin((i + 1) * (j + 1) + seed))
+  );
+  const b = Array.from({ length: size }, (_, i) =>
+    Array.from({ length: size }, (_, j) => Math.cos((i + 1) + (j + 1) * seed))
+  );
+
+  let traceVal = 0;
+  let cornerVal = 0;
+  for (let i = 0; i < size; i++) {
+    const rowA = a[i];
+    for (let j = 0; j < size; j++) {
+      let s = 0;
+      for (let k = 0; k < size; k++) s += rowA[k] * b[k][j];
+      if (i === j) traceVal += s;
+      if (i === 0 && j === 0) cornerVal = s;
+    }
+  }
+
+  const latencyMs = Math.max(1, Date.now() - t0);
+  const digest = crypto
+    .createHash('sha256')
+    .update(`${seed}:${size}:${cornerVal.toFixed(6)}:${traceVal.toFixed(6)}`)
+    .digest('hex')
+    .slice(0, 16);
+  const poiHash = crypto
+    .createHash('sha256')
+    .update(`vercel-cloud|${job.job_id}|${digest}|${Date.now()}`)
+    .digest('hex')
+    .slice(0, 16);
+
+  return {
+    ...job,
+    status: 'COMPLETED',
+    assigned_wallet: null,
+    assigned_node_id: 'CLOUD-FALLBACK',
+    assigned_hardware: 'Vercel Cloud Serverless (No Home PC Needed)',
+    model: 'Vercel Cloud Tensor Fallback',
+    response: `Verified ${size}x${size} FP32 Matrix Multiply (Seed #${seed}) | Trace=${traceVal.toFixed(4)} | Corner=${cornerVal.toFixed(4)} | Digest=0x${digest}`,
+    latency_ms: latencyMs,
+    tflops: Number(((2 * (size ** 3)) / (Math.max(1, latencyMs) * 1e9)).toFixed(4)),
+    poi_hash: poiHash,
+    reward_awarded: 0,
+    completed_at: new Date().toISOString()
+  };
+}
+
 function createPoiChallenge() {
   const now = Date.now();
   return {
@@ -485,6 +537,7 @@ module.exports = {
   checkAndRecordIpWallet,
   checkIpActionLimit,
   isValidJobId,
+  executeDeterministicTensorJob,
   createPoiChallenge,
   verifyPoiChallengeSolution,
   calculatePayoutPlan,

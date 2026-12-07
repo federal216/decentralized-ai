@@ -252,7 +252,7 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <span id="job-status-line" class="text-xs font-mono text-zinc-400">Ready — jobs wait up to 90s for an active worker node to claim.</span>
+        <span id="job-status-line" class="text-xs font-mono text-zinc-400">Ready — Tensor jobs auto-execute in cloud if no external node is online; AI Prompts dispatch to connected Ollama miners.</span>
         <button type="button" id="dispatch-job-btn" onclick="submitMeshJob()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 hover:opacity-95 text-black font-black text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-2 transition-all">
           <i data-lucide="send" class="w-4 h-4"></i>
           <span>Dispatch to Live Mesh</span>
@@ -826,12 +826,14 @@
 
         const jobId = data.job_id;
         const neededCount = currentJobMode === 'llm_prompt' ? data.online_llm_nodes : data.online_nodes;
-        statusEl.innerText = neededCount > 0
-          ? `Job ${jobId} queued (${neededCount} matching worker online) — waiting for execution...`
-          : `Job ${jobId} queued (0 matching workers currently online — waiting up to 90s for any worker_node.py to pick it up)...`;
+        statusEl.innerText = data.status === 'COMPLETED'
+          ? `Job ${jobId} executed immediately on Cloud Node — loading output...`
+          : (neededCount > 0
+            ? `Job ${jobId} queued (${neededCount} matching worker online) — waiting for execution...`
+            : `Job ${jobId} queued (0 community workers online — waiting briefly before Cloud fallback / pickup)...`);
 
         let polls = 0;
-        jobPollTimer = setInterval(async () => {
+        const pollOnce = async () => {
           polls += 1;
           try {
             const stRes = await fetch(`${API_BASE}/api/jobs/status?id=${encodeURIComponent(jobId)}`);
@@ -842,15 +844,17 @@
               statusEl.innerText = `Claimed by ${job.assigned_wallet_short || 'worker'} (${job.assigned_hardware || 'Compute Node'}) — running compute...`;
               statusEl.className = 'text-xs font-mono text-amber-300';
             } else if (job.status === 'COMPLETED') {
-              clearInterval(jobPollTimer);
-              jobPollTimer = null;
+              if (jobPollTimer) { clearInterval(jobPollTimer); jobPollTimer = null; }
               btn.disabled = false;
               btn.classList.remove('opacity-60');
 
-              statusEl.innerText = `Completed cleanly by ${job.assigned_wallet_short} (+${Number(job.reward_awarded || 0.025).toFixed(4)} pts earned).`;
+              const rewardText = Number(job.reward_awarded || 0) > 0
+                ? `+${Number(job.reward_awarded).toFixed(4)} pts earned`
+                : 'Cloud fallback (0 miner pts)';
+              statusEl.innerText = `Completed cleanly by ${job.assigned_wallet_short || 'Cloud Node'} (${rewardText}).`;
               statusEl.className = 'text-xs font-mono text-emerald-400';
               document.getElementById('res-job-id').innerText = job.job_id;
-              document.getElementById('res-worker').innerText = `${job.assigned_wallet_short} (${job.assigned_hardware || 'Worker'})`;
+              document.getElementById('res-worker').innerText = `${job.assigned_wallet_short || 'Cloud Node'} (${job.assigned_hardware || 'Worker'})`;
               document.getElementById('res-model').innerText = job.model || job.task_type;
               document.getElementById('res-latency').innerText = `${job.latency_ms} ms`;
               document.getElementById('res-poi').innerText = job.poi_hash || '--';
@@ -858,15 +862,18 @@
               resultBox.classList.remove('hidden');
               syncLiveTelemetry();
             } else if (job.status === 'EXPIRED' || polls >= 75) {
-              clearInterval(jobPollTimer);
-              jobPollTimer = null;
+              if (jobPollTimer) { clearInterval(jobPollTimer); jobPollTimer = null; }
               btn.disabled = false;
               btn.classList.remove('opacity-60');
-              statusEl.innerText = 'Expired: no online worker node claimed this job in time. Run start_miner.bat on any PC/GPU to process live jobs.';
+              statusEl.innerText = 'Expired: no online Ollama worker claimed this AI prompt. Try "Distributed Tensor Job" for instant Cloud/CPU execution, or connect a miner with start_miner.bat.';
               statusEl.className = 'text-xs font-mono text-rose-400';
             }
           } catch {}
-        }, 1200);
+        };
+        await pollOnce();
+        if (document.getElementById('dispatch-job-btn').disabled) {
+          jobPollTimer = setInterval(pollOnce, 1200);
+        }
       } catch (err) {
         btn.disabled = false;
         btn.classList.remove('opacity-60');
