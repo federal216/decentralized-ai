@@ -24,7 +24,7 @@ echo [INFO] Enter your Solana Base58 Wallet Address to record Testnet points.
 set /p WALLET="Solana Wallet (or press Enter for Devnet demo wallet): "
 
 if "%WALLET%"=="" (
-    set WALLET=44tR4526AbfPED9Zrc7oT2hM5W4ARqTWmHMAAJmAhvb7
+    set WALLET=2CLGZX4q3ghS7fDbSDv5ZA3As2Dw7czmU1s2bsE2FbmN
 )
 
 echo.

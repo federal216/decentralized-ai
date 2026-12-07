@@ -41,7 +41,7 @@ except Exception:
 DEFAULT_API_URL = os.environ.get("DEAI_API_URL", "https://decentralized-ai-beta.vercel.app").rstrip("/")
 SOLANA_DEVNET_RPC = "https://api.devnet.solana.com"
 OLLAMA_URL = "http://127.0.0.1:11434"
-DEFAULT_DEMO_WALLET = "44tR4526AbfPED9Zrc7oT2hM5W4ARqTWmHMAAJmAhvb7"
+DEFAULT_DEMO_WALLET = "2CLGZX4q3ghS7fDbSDv5ZA3As2Dw7czmU1s2bsE2FbmN"
 WALLET_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
 
 LEDGER_FILE = os.path.join(os.path.dirname(__file__), "mined_ledger.json")
@@ -370,7 +370,7 @@ def resolve_wallet(wallet_arg):
 
     if not WALLET_RE.match(wallet):
         print(f"\033[91m[ERROR] Invalid Solana Base58 wallet address: {wallet}\033[0m")
-        print("Example valid address: 44tR4526AbfPED9Zrc7oT2hM5W4ARqTWmHMAAJmAhvb7")
+        print("Example valid address: 2CLGZX4q3ghS7fDbSDv5ZA3As2Dw7czmU1s2bsE2FbmN")
         sys.exit(1)
     return wallet
 
