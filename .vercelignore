@@ -2,7 +2,10 @@ node_modules/
 .git/
 .env
 .env.local
+*keypair.json
+*.keypair.json
 scripts/devnet_keypair.json
+scripts/payout_vault_keypair.json
 scripts/mined_ledger.json
 __pycache__/
 *.pyc
