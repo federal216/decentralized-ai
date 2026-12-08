@@ -187,7 +187,71 @@ function serializeSignedLegacyTx(instructions, feePayerKeypair, recentBlockhash)
 
   const messageBytes = Buffer.concat(messageParts);
   const signature = crypto.sign(null, messageBytes, feePayerKeypair.privateKey);
-  return Buffer.concat([encodeCompactU16(1), signature, messageBytes]);
+  const emptyOtherSigs = numRequiredSignatures > 1
+    ? Buffer.alloc((numRequiredSignatures - 1) * 64)
+    : Buffer.alloc(0);
+  return {
+    wireTx: Buffer.concat([encodeCompactU16(numRequiredSignatures), signature, emptyOtherSigs, messageBytes]),
+    feePayerSignatureBase58: encodeBase58(signature)
+  };
+}
+
+function serializeSignedLegacyTxBytes(instructions, feePayerKeypair, recentBlockhash) {
+  return serializeSignedLegacyTx(instructions, feePayerKeypair, recentBlockhash).wireTx;
+}
+
+function parseAmountToBaseUnits9(rawAmount) {
+  const s = String(rawAmount ?? '').trim().replace(/,/g, '');
+  if (!/^\d+(\.\d{1,9})?$/.test(s)) return null;
+  const [whole, frac = ''] = s.split('.');
+  const units = BigInt(whole) * 1000000000n + BigInt(frac.padEnd(9, '0'));
+  return units > 0n ? units : null;
+}
+
+async function buildVaultDepositPartialTx(rpcUrl, feePayerSecret, senderWallet, mint, rawAmount) {
+  const feePayerKeypair = keypairFromSecret(feePayerSecret);
+  if (!feePayerKeypair) {
+    throw new Error('Payout vault secret key not configured');
+  }
+  const baseUnits = parseAmountToBaseUnits9(rawAmount);
+  if (!baseUnits || baseUnits > 1000000n * 1000000000n) {
+    throw new Error('Amount must be between 0.000000001 and 1,000,000 $DEAI');
+  }
+
+  const senderAta = getAssociatedTokenAddress(mint, senderWallet);
+  const vaultAta = getAssociatedTokenAddress(mint, feePayerKeypair.publicKeyBase58);
+
+  const [senderBalRes, vaultAtaRes, bhRes] = await Promise.all([
+    rpcCall(rpcUrl, 'getTokenAccountBalance', [senderAta, { commitment: 'confirmed' }], 6000),
+    rpcCall(rpcUrl, 'getAccountInfo', [vaultAta, { encoding: 'base64', commitment: 'confirmed' }], 6000),
+    rpcCall(rpcUrl, 'getLatestBlockhash', [{ commitment: 'confirmed' }], 6000)
+  ]);
+
+  const senderRaw = senderBalRes.ok && senderBalRes.result && senderBalRes.result.value && senderBalRes.result.value.amount;
+  if (!senderRaw || BigInt(senderRaw) < baseUnits) {
+    throw new Error('Insufficient $DEAI token balance on Solana Devnet for this transfer');
+  }
+
+  const blockhash = bhRes.ok && bhRes.result && bhRes.result.value && bhRes.result.value.blockhash;
+  if (!blockhash) throw new Error('Unable to fetch latest Solana Devnet blockhash');
+
+  const instructions = [];
+  const vaultAtaExists = Boolean(vaultAtaRes.ok && vaultAtaRes.result && vaultAtaRes.result.value);
+  if (!vaultAtaExists) {
+    instructions.push(createAtaIdempotentIx(feePayerKeypair.publicKeyBase58, vaultAta, feePayerKeypair.publicKeyBase58, mint));
+  }
+  instructions.push(createSplTransferIx(senderAta, vaultAta, senderWallet, baseUnits));
+
+  const { wireTx, feePayerSignatureBase58 } = serializeSignedLegacyTx(instructions, feePayerKeypair, blockhash);
+  return {
+    txBase64: wireTx.toString('base64'),
+    vaultPubkey: feePayerKeypair.publicKeyBase58,
+    vaultSignatureBase58: feePayerSignatureBase58,
+    vaultAta,
+    senderAta,
+    blockhash,
+    amountBaseUnits: baseUnits.toString()
+  };
 }
 
 async function sendAndConfirmBatchTx(rpcUrl, instructions, feePayerKeypair) {
@@ -195,7 +259,7 @@ async function sendAndConfirmBatchTx(rpcUrl, instructions, feePayerKeypair) {
   const blockhash = bhRes.ok && bhRes.result && bhRes.result.value && bhRes.result.value.blockhash;
   if (!blockhash) throw new Error('Unable to fetch latest Solana blockhash');
 
-  const wireTx = serializeSignedLegacyTx(instructions, feePayerKeypair, blockhash);
+  const wireTx = serializeSignedLegacyTxBytes(instructions, feePayerKeypair, blockhash);
   const sendRes = await rpcCall(
     rpcUrl,
     'sendTransaction',
@@ -226,6 +290,7 @@ module.exports = {
   getAssociatedTokenAddress,
   createAtaIdempotentIx,
   createSplTransferIx,
-  serializeSignedLegacyTx,
+  serializeSignedLegacyTx: serializeSignedLegacyTxBytes,
+  buildVaultDepositPartialTx,
   sendAndConfirmBatchTx
 };

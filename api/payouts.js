@@ -5,11 +5,13 @@ const {
   setCors,
   setEdgeCache,
   isValidSolanaWallet,
+  checkIpActionLimit,
   listAllMiners,
   listPayoutBatches,
   calculatePayoutPlan,
   getNextFirstOfMonthIso
 } = require('./_lib/store');
+const { buildVaultDepositPartialTx } = require('./_lib/solana-spl');
 
 async function fetchVaultDeaiBalance(vaultPubkey) {
   if (!vaultPubkey) return { sol: null, deai: null };
@@ -58,6 +60,50 @@ async function fetchVaultDeaiBalance(vaultPubkey) {
 module.exports = async (req, res) => {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  if (req.method === 'POST') {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const rate = await checkIpActionLimit(req, 'vault_deposit_tx', 20, 60 * 60 * 1000);
+      if (!rate.allowed) {
+        return res.status(429).json({ error: 'Rate limit exceeded for deposit transaction builder.' });
+      }
+      const body = typeof req.body === 'string'
+        ? JSON.parse(req.body || '{}')
+        : (req.body || {});
+      const sender = typeof body.sender === 'string' ? body.sender.trim() : '';
+      const amount = body.amount;
+
+      if (!isValidSolanaWallet(sender)) {
+        return res.status(400).json({ error: 'Valid Solana sender wallet is required.' });
+      }
+      const rpcUrl = process.env.SOLANA_PAYOUT_RPC || SOLANA_DEVNET_RPC;
+      const mint = process.env.DEAI_PAYOUT_MINT || TOKEN_MINT;
+      const built = await buildVaultDepositPartialTx(
+        rpcUrl,
+        process.env.DEAI_PAYOUT_SECRET_KEY,
+        sender,
+        mint,
+        amount
+      );
+      return res.status(200).json({
+        success: true,
+        mint,
+        rpc_url: rpcUrl,
+        tx_base64: built.txBase64,
+        vault_pubkey: built.vaultPubkey,
+        vault_ata: built.vaultAta,
+        sender_ata: built.senderAta,
+        blockhash: built.blockhash,
+        amount_base_units: built.amountBaseUnits
+      });
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      const isUserErr = /Insufficient|Amount|Valid Solana/i.test(msg);
+      return res.status(isUserErr ? 400 : 500).json({ error: msg });
+    }
+  }
+
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
   setEdgeCache(res, 30, 60);
 
