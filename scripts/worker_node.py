@@ -587,8 +587,9 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
                 if hb.get("next_challenge"):
                     active_challenge = hb["next_challenge"]
                 sync_badge = f"\033[92m[SYNCED Total: {total_rewards:.4f}]\033[0m"
-            elif hb.get("status") == "DUPLICATE_PROOF" and hb.get("next_challenge"):
-                active_challenge = hb["next_challenge"]
+            elif hb.get("status") == "DUPLICATE_PROOF":
+                if hb.get("next_challenge"):
+                    active_challenge = hb["next_challenge"]
                 sync_badge = f"\033[93m[DUP Total: {total_rewards:.4f}]\033[0m"
             elif hb.get("status") == "REJECTED":
                 if hb.get("next_challenge"):

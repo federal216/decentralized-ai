@@ -94,8 +94,7 @@ module.exports = async (req, res) => {
         status: 'DUPLICATE_PROOF',
         wallet,
         total_reward: Number((existing.total_reward || 0).toFixed(4)),
-        epochs: existing.epochs || 0,
-        next_challenge: existing.active_challenge || createPoiChallenge()
+        epochs: existing.epochs || 0
       });
     }
 
@@ -117,13 +116,10 @@ module.exports = async (req, res) => {
       poiHash
     );
     if (!challengeCheck.ok) {
-      const freshChallenge = createPoiChallenge();
-      await saveMinerRecord({ ...existing, active_challenge: freshChallenge });
       return res.status(403).json({
         status: 'REJECTED',
         code: challengeCheck.reason,
-        error: `PoI challenge verification failed (${challengeCheck.reason}).`,
-        next_challenge: freshChallenge
+        error: `PoI challenge verification failed (${challengeCheck.reason}). Re-register if challenge expired.`
       });
     }
 

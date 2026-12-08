@@ -47,15 +47,14 @@ module.exports = async (req, res) => {
     if (!job) {
       return res.status(404).json({ status: 'REJECTED', error: 'Job not found.' });
     }
+    if (job.assigned_wallet !== wallet) {
+      return res.status(403).json({ status: 'REJECTED', error: 'Job is assigned to a different node.' });
+    }
     if (job.status === 'COMPLETED') {
       return res.status(200).json({
         status: 'ALREADY_COMPLETED',
-        total_reward: Number((miner.total_reward || 0).toFixed(4)),
-        next_challenge: miner.active_challenge || createPoiChallenge()
+        total_reward: Number((miner.total_reward || 0).toFixed(4))
       });
-    }
-    if (job.assigned_wallet !== wallet) {
-      return res.status(403).json({ status: 'REJECTED', error: 'Job is assigned to a different node.' });
     }
 
     const challengeCheck = verifyPoiChallengeSolution(
@@ -66,13 +65,10 @@ module.exports = async (req, res) => {
       poiHash
     );
     if (!challengeCheck.ok) {
-      const freshChallenge = createPoiChallenge();
-      await saveMinerRecord({ ...miner, active_challenge: freshChallenge });
       return res.status(403).json({
         status: 'REJECTED',
         code: challengeCheck.reason,
-        error: `PoI challenge verification failed (${challengeCheck.reason}).`,
-        next_challenge: freshChallenge
+        error: `PoI challenge verification failed (${challengeCheck.reason}).`
       });
     }
 
