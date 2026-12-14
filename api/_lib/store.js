@@ -58,7 +58,7 @@ function isOnEd25519Curve(bytes) {
 }
 
 const ONLINE_WINDOW_MS = 120 * 1000;
-const HEARTBEAT_COOLDOWN_MS = 1500;
+const HEARTBEAT_COOLDOWN_MS = 8000;
 const MAX_REWARD_PER_HEARTBEAT = 0.05;
 const CACHE_TTL_MS = 4000;
 
@@ -66,7 +66,7 @@ const MIN_VERIFY_LAMPORTS = 1_000_000; // 0.001 SOL
 const WALLET_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const CHALLENGE_PREFIX = '000';
-const MAX_WALLETS_PER_IP_24H = 5;
+const MAX_WALLETS_PER_IP_24H = 50;
 const IP_WINDOW_MS = 24 * 60 * 60 * 1000;
 const JOB_ID_RE = /^job_[a-f0-9]{16}$/;
 const MONTHLY_POOL_BUDGET = Number(process.env.DEAI_MONTHLY_POOL || 10416);
@@ -101,6 +101,9 @@ async function getSql() {
     );
     await sqlClient.query(
       'CREATE INDEX IF NOT EXISTS idx_deai_kv_prefix_updated ON deai_kv(prefix, updated_at DESC)'
+    );
+    await sqlClient.query(
+      "CREATE INDEX IF NOT EXISTS idx_deai_kv_prefix_status ON deai_kv(prefix, ((data->>'status')))"
     );
     schemaReady = true;
   }
@@ -206,10 +209,77 @@ async function listAllMiners() {
   if (cachedMiners && now - cachedAt < CACHE_TTL_MS) {
     return cachedMiners;
   }
-  const rows = (await listJsonBlobs('miners/', 500)).filter((m) => m && m.wallet);
+  const rows = (await listJsonBlobs('miners/', 5000)).filter((m) => m && m.wallet);
   cachedMiners = rows;
   cachedAt = now;
   return rows;
+}
+
+async function claimNextPendingJobAtomic(wallet, nodeId, hardware, supportsLlm) {
+  const sql = await getSql();
+  const nowMs = Date.now();
+  if (!sql) {
+    const jobs = await listJsonBlobs('jobs/', 25);
+    const candidates = jobs
+      .filter((j) =>
+        j &&
+        j.status === 'QUEUED' &&
+        nowMs <= Number(j.expires_at || 0) &&
+        (j.task_type === 'tensor_compute' || (j.task_type === 'llm_prompt' && supportsLlm))
+      )
+      .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    if (!candidates.length) return null;
+    const picked = candidates[0];
+    const claimed = {
+      ...picked,
+      status: 'PROCESSING',
+      assigned_wallet: wallet,
+      assigned_node_id: nodeId,
+      assigned_hardware: hardware,
+      claimed_at: new Date(nowMs).toISOString(),
+      expires_at: nowMs + 90 * 1000
+    };
+    await putJsonBlob(`jobs/${picked.job_id}.json`, claimed);
+    return {
+      job_id: claimed.job_id,
+      task_type: claimed.task_type || 'llm_prompt',
+      prompt: claimed.prompt,
+      matrix_size: claimed.matrix_size || null,
+      matrix_seed: claimed.matrix_seed || null
+    };
+  }
+
+  const rows = await sql.query(
+    "SELECT key, data FROM deai_kv WHERE prefix = 'jobs/' AND data->>'status' = 'QUEUED' ORDER BY updated_at ASC LIMIT 5"
+  );
+  for (const row of rows || []) {
+    const j = row && row.data;
+    if (!j || nowMs > Number(j.expires_at || 0)) continue;
+    if (!(j.task_type === 'tensor_compute' || (j.task_type === 'llm_prompt' && supportsLlm))) continue;
+    const processing = {
+      ...j,
+      status: 'PROCESSING',
+      assigned_wallet: wallet,
+      assigned_node_id: nodeId,
+      assigned_hardware: hardware,
+      claimed_at: new Date(nowMs).toISOString(),
+      expires_at: nowMs + 90 * 1000
+    };
+    const updatedRows = await sql.query(
+      "UPDATE deai_kv SET data = $2::jsonb, updated_at = NOW() WHERE key = $1 AND data->>'status' = 'QUEUED' RETURNING data",
+      [row.key, JSON.stringify(processing)]
+    );
+    if (updatedRows && updatedRows.length) {
+      return {
+        job_id: processing.job_id,
+        task_type: processing.task_type || 'llm_prompt',
+        prompt: processing.prompt,
+        matrix_size: processing.matrix_size || null,
+        matrix_seed: processing.matrix_seed || null
+      };
+    }
+  }
+  return null;
 }
 
 async function listPayoutBatches() {
@@ -532,6 +602,7 @@ module.exports = {
   getMinerRecord,
   saveMinerRecord,
   listAllMiners,
+  claimNextPendingJobAtomic,
   listPayoutBatches,
   verifySolanaWalletOnChain,
   checkAndRecordIpWallet,

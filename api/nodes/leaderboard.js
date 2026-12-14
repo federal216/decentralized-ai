@@ -16,10 +16,10 @@ module.exports = async (req, res) => {
     const miners = await listAllMiners();
     const now = Date.now();
 
-    const sorted = miners
+    const walletQuery = req.query && typeof req.query.wallet === 'string' ? req.query.wallet.trim() : '';
+    const ranked = miners
       .slice()
       .sort((a, b) => (Number(b.total_reward) || 0) - (Number(a.total_reward) || 0))
-      .slice(0, 50)
       .map((m, idx) => {
         const seenMs = Date.parse(m.last_seen || '');
         const online = Number.isFinite(seenMs) && now - seenMs <= ONLINE_WINDOW_MS;
@@ -47,8 +47,13 @@ module.exports = async (req, res) => {
         };
       });
 
+    const sorted = ranked.slice(0, 200);
+    const matchedMiner = walletQuery ? ranked.find((r) => r.wallet === walletQuery) || null : null;
+
     return res.status(200).json({
+      total_count: ranked.length,
       count: sorted.length,
+      matched_miner: matchedMiner,
       leaders: sorted
     });
   } catch (err) {

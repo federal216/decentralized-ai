@@ -780,8 +780,8 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
             if max_epochs > 0 and completed_this_run >= max_epochs:
                 break
 
-            # Keep interval >= 1.6s so server cooldown is respected cleanly
-            time.sleep(max(0.2, 1.8 - res["elapsed_s"]))
+            # Respect server 8s anti-spam cooldown cleanly (12s cycle supports thousands of concurrent miners)
+            time.sleep(max(1.0, 12.0 - res["elapsed_s"]))
     except KeyboardInterrupt:
         print("\n\033[91m[!] Node gracefully disconnected from DecentralizedAI Testnet.\033[0m")
 

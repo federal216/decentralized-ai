@@ -6,8 +6,7 @@ const {
   isValidSolanaWallet,
   sanitizeText,
   clampNumber,
-  putJsonBlob,
-  listJsonBlobs,
+  claimNextPendingJobAtomic,
   getMinerRecord,
   saveMinerRecord,
   createPoiChallenge,
@@ -16,36 +15,7 @@ const {
 
 async function claimMatchingPendingJob(wallet, nodeId, hardware, supportsLlm) {
   try {
-    const jobs = await listJsonBlobs('jobs/', 25);
-    const nowMs = Date.now();
-    const candidates = jobs
-      .filter((j) =>
-        j &&
-        j.status === 'QUEUED' &&
-        nowMs <= Number(j.expires_at || 0) &&
-        (j.task_type === 'tensor_compute' || (j.task_type === 'llm_prompt' && supportsLlm))
-      )
-      .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
-
-    if (!candidates.length) return null;
-    const picked = candidates[0];
-    const processing = {
-      ...picked,
-      status: 'PROCESSING',
-      assigned_wallet: wallet,
-      assigned_node_id: nodeId,
-      assigned_hardware: hardware,
-      claimed_at: new Date(nowMs).toISOString(),
-      expires_at: nowMs + 90 * 1000
-    };
-    await putJsonBlob(`jobs/${picked.job_id}.json`, processing);
-    return {
-      job_id: picked.job_id,
-      task_type: picked.task_type || 'llm_prompt',
-      prompt: picked.prompt,
-      matrix_size: picked.matrix_size || null,
-      matrix_seed: picked.matrix_seed || null
-    };
+    return await claimNextPendingJobAtomic(wallet, nodeId, hardware, supportsLlm);
   } catch {
     return null;
   }

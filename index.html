@@ -779,7 +779,7 @@
       await syncLiveTelemetry();
     }
     guardedSync();
-    setInterval(() => { if (!document.hidden) guardedSync(); }, 30000);
+    setInterval(() => { if (!document.hidden) guardedSync(); }, 60000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) guardedSync();
     });
@@ -1245,6 +1245,26 @@
       setTimeout(() => { document.getElementById('copy-curl-text').innerText = 'Copy Mac/Linux Cmd'; }, 2000);
     }
 
+    async function registerBrowserNode(wallet, hw) {
+      const regRes = await fetch(`${API_BASE}/api/nodes/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wallet,
+          hardware: hw.hardware,
+          vram_gb: 0,
+          cuda: hw.hasGpu,
+          engine_mode: hw.engineMode,
+          supports_llm: false
+        })
+      });
+      const reg = await regRes.json();
+      if (!regRes.ok || !reg.success) {
+        throw new Error(reg.error || `HTTP ${regRes.status}`);
+      }
+      return reg;
+    }
+
     async function toggleBrowserMiner() {
       const btn = document.getElementById('toggle-node-btn');
       const btnText = document.getElementById('node-btn-text');
@@ -1283,22 +1303,7 @@
       let epoch = 0;
 
       try {
-        const regRes = await fetch(`${API_BASE}/api/nodes/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            wallet,
-            hardware: hw.hardware,
-            vram_gb: 0,
-            cuda: hw.hasGpu,
-            engine_mode: hw.engineMode,
-            supports_llm: false
-          })
-        });
-        const reg = await regRes.json();
-        if (!regRes.ok || !reg.success) {
-          throw new Error(reg.error || `HTTP ${regRes.status}`);
-        }
+        const reg = await registerBrowserNode(wallet, hw);
         activeChallenge = reg.challenge;
         totalEarned = Number(reg.existing_rewards || 0);
         epoch = Number(reg.epochs || 0);
@@ -1364,27 +1369,17 @@
           } else {
             appendTermLine(`[!] Heartbeat ${hb.status || 'WARN'}: ${hb.error || hb.code || ''}`, 'text-amber-400');
             if (hb.status === 'REJECTED' && !hb.next_challenge) {
-              const refreshRes = await fetch(`${API_BASE}/api/nodes/register`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  wallet,
-                  hardware: hw.hardware,
-                  vram_gb: 0,
-                  cuda: hw.hasGpu,
-                  engine_mode: hw.engineMode,
-                  supports_llm: false
-                })
-              });
-              const refreshed = await refreshRes.json();
-              if (refreshRes.ok && refreshed.challenge) activeChallenge = refreshed.challenge;
+              try {
+                const refreshed = await registerBrowserNode(wallet, hw);
+                if (refreshed.challenge) activeChallenge = refreshed.challenge;
+              } catch {}
             }
           }
         } catch (err) {
           appendTermLine(`[!] Network error: ${err && err.message ? err.message : err}`, 'text-rose-400');
         }
 
-        await new Promise((r) => setTimeout(r, 2200));
+        await new Promise((r) => setTimeout(r, 12000));
       }
     }
 

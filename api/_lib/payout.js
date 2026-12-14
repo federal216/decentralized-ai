@@ -62,6 +62,21 @@ async function fetchVaultBalancesRpc(rpcUrl, ownerPubkey, mintPubkey) {
   };
 }
 
+async function fetchExistingAtaSet(rpcUrl, ataAddresses) {
+  const existing = new Set();
+  for (let i = 0; i < ataAddresses.length; i += 100) {
+    const chunk = ataAddresses.slice(i, i + 100);
+    const res = await rpcCall(rpcUrl, 'getMultipleAccounts', [chunk, { encoding: 'base64', commitment: 'confirmed' }], 5000);
+    const values = (res.ok && res.result && Array.isArray(res.result.value)) ? res.result.value : [];
+    for (let j = 0; j < chunk.length; j++) {
+      if (values[j] !== null && values[j] !== undefined) {
+        existing.add(chunk[j]);
+      }
+    }
+  }
+  return existing;
+}
+
 async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
   const now = new Date();
   const periodKey = period || `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-01`;
@@ -102,7 +117,18 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
     ? Math.min(configuredPool, vaultDeaiBalance)
     : configuredPool;
 
-  const plan = calculatePayoutPlan(eligible, effectivePool);
+  const minDeaiThreshold = Number(process.env.DEAI_MIN_PAYOUT || 0.5);
+  const fullPlan = calculatePayoutPlan(eligible, effectivePool);
+  const rawEligibleRecipients = fullPlan.recipients.filter((item) => {
+    const hist = Array.isArray(item.miner.payout_history) ? item.miner.payout_history : [];
+    const alreadySettledThisPeriod = hist.some((h) => h && h.period === periodKey);
+    return !alreadySettledThisPeriod && item.allocated_deai >= minDeaiThreshold;
+  });
+  const plan = {
+    totalUnpaidPoints: fullPlan.totalUnpaidPoints,
+    totalAllocatedDeai: Number(rawEligibleRecipients.reduce((a, r) => a + r.allocated_deai, 0).toFixed(4)),
+    recipients: rawEligibleRecipients
+  };
   const publicRecipients = plan.recipients.map(({ miner, ...rest }) => rest);
 
   if (plan.recipients.length === 0) {
@@ -116,7 +142,7 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
       vault_pubkey: vaultPubkey,
       vault_sol_balance: vaultSol,
       vault_deai_balance: vaultDeaiBalance,
-      total_unpaid_points: 0,
+      total_unpaid_points: fullPlan.totalUnpaidPoints,
       total_deai_allocated: 0,
       recipients_count: 0,
       recipients: [],
@@ -156,7 +182,7 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
       total_unpaid_points: plan.totalUnpaidPoints,
       total_deai_allocated: plan.totalAllocatedDeai,
       recipients_count: publicRecipients.length,
-      recipients: publicRecipients,
+      recipients: publicRecipients.slice(0, 100),
       tx_signatures: [],
       processed_at: now.toISOString()
     };
@@ -164,51 +190,89 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
     return snapshot;
   }
 
-  // Execute batched SPL token transfers on-chain (max 5 recipients per transaction)
+  // Pre-check existing ATAs so we only include CreateIdempotent when missing (fits 6 new-ATA or 12 existing-ATA transfers cleanly under 1232 bytes)
+  const destAtas = plan.recipients.map((item) => getAssociatedTokenAddress(payoutMintAddr, item.wallet));
+  const existingAtaSet = await fetchExistingAtaSet(payoutRpc, destAtas);
+
   const txSignatures = [];
   const settledRecipients = [];
-  const batchSize = 5;
+  const startedMs = Date.now();
+  const MAX_CRON_EXEC_MS = 22000;
+  let idx = 0;
 
-  for (let i = 0; i < plan.recipients.length; i += batchSize) {
-    const slice = plan.recipients.slice(i, i + batchSize);
+  while (idx < plan.recipients.length) {
+    if (Date.now() - startedMs > MAX_CRON_EXEC_MS) {
+      const partialRecord = {
+        period: periodKey,
+        status: 'PARTIAL_RESUMABLE',
+        dry_run: false,
+        mint: payoutMintAddr,
+        rpc: payoutRpc,
+        pool_budget: configuredPool,
+        vault_pubkey: vaultPubkey,
+        total_unpaid_points: plan.totalUnpaidPoints,
+        total_deai_allocated: Number(settledRecipients.reduce((a, r) => a + r.allocated_deai, 0).toFixed(4)),
+        recipients_count: settledRecipients.length,
+        remaining_count: plan.recipients.length - idx,
+        recipients: settledRecipients.slice(0, 100),
+        tx_signatures: txSignatures,
+        processed_at: new Date().toISOString()
+      };
+      await putJsonBlob(batchPath, partialRecord);
+      return partialRecord;
+    }
+
+    const slice = [];
     const instructions = [];
-    for (const item of slice) {
-      const destAta = getAssociatedTokenAddress(payoutMintAddr, item.wallet);
-      instructions.push(
-        createAtaIdempotentIx(vaultPubkey, destAta, item.wallet, payoutMintAddr),
-        createSplTransferIx(sourceAta, destAta, vaultPubkey, BigInt(item.base_units))
-      );
+    let newAtaInTx = 0;
+    while (idx < plan.recipients.length && slice.length < 12) {
+      const item = plan.recipients[idx];
+      const dAta = destAtas[idx];
+      const needsAta = !existingAtaSet.has(dAta);
+      if (needsAta && (newAtaInTx >= 6 || slice.length >= 6)) break;
+      if (!needsAta && newAtaInTx > 0 && slice.length >= 6) break;
+
+      if (needsAta) {
+        instructions.push(createAtaIdempotentIx(vaultPubkey, dAta, item.wallet, payoutMintAddr));
+        newAtaInTx += 1;
+      }
+      instructions.push(createSplTransferIx(sourceAta, dAta, vaultPubkey, BigInt(item.base_units)));
+      slice.push(item);
+      idx += 1;
     }
 
     const sig = await sendAndConfirmBatchTx(payoutRpc, instructions, vaultKeypair);
     txSignatures.push(sig);
 
-    for (const item of slice) {
-      const prevPaid = Number(item.miner.paid_reward || 0);
-      const prevHistory = Array.isArray(item.miner.payout_history) ? item.miner.payout_history : [];
-      const updatedMiner = {
-        ...item.miner,
-        paid_reward: Number((prevPaid + item.unpaid_points).toFixed(4)),
-        payout_history: [
-          ...prevHistory.slice(-19),
-          {
-            period: periodKey,
-            points_settled: item.unpaid_points,
-            deai_sent: item.allocated_deai,
-            tx_signature: sig,
-            settled_at: now.toISOString()
-          }
-        ]
-      };
-      await saveMinerRecord(updatedMiner);
-      settledRecipients.push({
-        wallet: item.wallet,
-        wallet_short: item.wallet_short,
-        unpaid_points: item.unpaid_points,
-        allocated_deai: item.allocated_deai,
-        tx_signature: sig
-      });
-    }
+    const settledIso = new Date().toISOString();
+    await Promise.all(
+      slice.map((item) => {
+        const prevPaid = Number(item.miner.paid_reward || 0);
+        const prevHistory = Array.isArray(item.miner.payout_history) ? item.miner.payout_history : [];
+        const updatedMiner = {
+          ...item.miner,
+          paid_reward: Number((prevPaid + item.unpaid_points).toFixed(4)),
+          payout_history: [
+            ...prevHistory.slice(-19),
+            {
+              period: periodKey,
+              points_settled: item.unpaid_points,
+              deai_sent: item.allocated_deai,
+              tx_signature: sig,
+              settled_at: settledIso
+            }
+          ]
+        };
+        settledRecipients.push({
+          wallet: item.wallet,
+          wallet_short: item.wallet_short,
+          unpaid_points: item.unpaid_points,
+          allocated_deai: item.allocated_deai,
+          tx_signature: sig
+        });
+        return saveMinerRecord(updatedMiner);
+      })
+    );
   }
 
   const executedRecord = {
