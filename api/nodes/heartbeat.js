@@ -5,6 +5,7 @@ const {
   setCors,
   isValidSolanaWallet,
   sanitizeText,
+  sanitizeP2pEndpoint,
   clampNumber,
   claimNextPendingJobAtomic,
   getMinerRecord,
@@ -102,6 +103,7 @@ module.exports = async (req, res) => {
     const cuda = body.cuda !== undefined ? Boolean(body.cuda) : Boolean(existing.cuda);
     const supportsLlm = body.supports_llm !== undefined ? Boolean(body.supports_llm) : Boolean(existing.supports_llm);
     const llmModel = body.llm_model !== undefined ? sanitizeText(body.llm_model, 64, null) : (existing.llm_model || null);
+    const p2pEndpoint = body.p2p_endpoint !== undefined ? sanitizeP2pEndpoint(body.p2p_endpoint) : (existing.p2p_endpoint || null);
     const nodeId = existing.node_id ||
       ('0x' + crypto.createHash('sha256').update(wallet).digest('hex').slice(0, 16).toUpperCase());
 
@@ -120,6 +122,7 @@ module.exports = async (req, res) => {
       cuda,
       supports_llm: supportsLlm,
       llm_model: llmModel,
+      p2p_endpoint: p2pEndpoint,
       tflops,
       total_reward: Number((prevTotal + reward).toFixed(4)),
       paid_reward: prevPaid,

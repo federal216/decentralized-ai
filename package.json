@@ -1,4 +1,9 @@
 {
+  "name": "decentralized-ai",
+  "version": "2.4.0",
+  "scripts": {
+    "start": "node server.js"
+  },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "@solana/spl-token": "^0.4.15",

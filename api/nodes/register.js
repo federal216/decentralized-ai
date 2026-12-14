@@ -3,6 +3,7 @@ const {
   setCors,
   isValidSolanaWallet,
   sanitizeText,
+  sanitizeP2pEndpoint,
   clampNumber,
   getMinerRecord,
   saveMinerRecord,
@@ -49,6 +50,7 @@ module.exports = async (req, res) => {
     const cuda = Boolean(body.cuda);
     const supportsLlm = Boolean(body.supports_llm);
     const llmModel = sanitizeText(body.llm_model, 64, null);
+    const p2pEndpoint = sanitizeP2pEndpoint(body.p2p_endpoint);
 
     const record = existing
       ? {
@@ -60,6 +62,7 @@ module.exports = async (req, res) => {
           cuda,
           supports_llm: supportsLlm,
           llm_model: llmModel,
+          p2p_endpoint: p2pEndpoint !== null ? p2pEndpoint : (existing.p2p_endpoint || null),
           wallet_verified: true,
           verified_cluster: 'solana-ed25519',
           wallet_verified_at: existing.wallet_verified_at || nowIso,
@@ -76,6 +79,7 @@ module.exports = async (req, res) => {
           cuda,
           supports_llm: supportsLlm,
           llm_model: llmModel,
+          p2p_endpoint: p2pEndpoint,
           wallet_verified: true,
           verified_cluster: 'solana-ed25519',
           wallet_verified_at: nowIso,

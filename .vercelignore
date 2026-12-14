@@ -9,3 +9,5 @@ scripts/payout_vault_keypair.json
 scripts/mined_ledger.json
 __pycache__/
 *.pyc
+cloudflare/
+server.js

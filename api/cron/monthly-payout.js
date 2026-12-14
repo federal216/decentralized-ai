@@ -8,6 +8,7 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
+  const query = req.query || {};
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = req.headers.authorization || '';
   if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
@@ -17,19 +18,18 @@ module.exports = async (req, res) => {
     });
   }
 
-  // Defense-in-depth if CRON_SECRET isn't set: require Vercel cron user-agent or local dev
-  if (!cronSecret && process.env.VERCEL === '1') {
+  if (!cronSecret) {
     const ua = String(req.headers['user-agent'] || '');
-    if (!ua.includes('vercel-cron')) {
+    const isVercelCron = process.env.VERCEL === '1' && ua.includes('vercel-cron');
+    if (!isVercelCron) {
       return res.status(401).json({
         success: false,
-        error: 'CRON_SECRET not configured; external invocation blocked.'
+        error: 'CRON_SECRET not configured; unauthorized cron invocation blocked.'
       });
     }
   }
 
   try {
-    const query = req.query || {};
     const dryRun = query.dry_run === '1' || query.dry_run === 'true';
     const result = await runMonthlyPayout({
       period: typeof query.period === 'string' ? query.period : undefined,

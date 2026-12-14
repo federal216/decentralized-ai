@@ -13,14 +13,17 @@ import re
 import time
 import math
 import json
+import shutil
 import socket
 import hashlib
 import argparse
 import platform
+import threading
 import subprocess
 import urllib.request
 import urllib.error
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 _orig_getaddrinfo = socket.getaddrinfo
 
@@ -468,7 +471,7 @@ def save_ledger(wallet_address, total_mined, history):
         pass
 
 
-def register_node(api_url, wallet, hardware, vram_gb, has_cuda, engine_mode, supports_llm=False, llm_model=None):
+def register_node(api_url, wallet, hardware, vram_gb, has_cuda, engine_mode, supports_llm=False, llm_model=None, p2p_endpoint=None):
     try:
         payload = {
             "wallet": wallet,
@@ -480,10 +483,180 @@ def register_node(api_url, wallet, hardware, vram_gb, has_cuda, engine_mode, sup
         }
         if llm_model:
             payload["llm_model"] = llm_model
+        if p2p_endpoint:
+            payload["p2p_endpoint"] = p2p_endpoint
         res = http_json(f"{api_url}/api/nodes/register", payload, timeout=10.0)
         return res
     except Exception as ex:
         return {"success": False, "error": str(ex)}
+
+
+def _solve_tensor_compute(size, seed, device_name):
+    """Run deterministic FP32 matrix multiply and return (response_text, model_used, tflops, latency_ms)."""
+    size = max(24, min(96, int(size or 48)))
+    seed = int(seed or 12345)
+    t0 = time.perf_counter()
+    try:
+        import numpy as np
+        rng = np.random.default_rng(seed)
+        a = rng.standard_normal((size, size), dtype=np.float32)
+        b = rng.standard_normal((size, size), dtype=np.float32)
+        c = np.matmul(a, b)
+        trace_val = float(np.trace(c))
+        corner_val = float(c[0, 0])
+        model_used = f"NumPy Tensor ({device_name[:28]})"
+    except Exception:
+        a = [[math.sin((i + 1) * (j + 1) + seed) for j in range(size)] for i in range(size)]
+        b = [[math.cos((i + 1) + (j + 1) * seed) for j in range(size)] for i in range(size)]
+        trace_val = 0.0
+        corner_val = 0.0
+        for i in range(size):
+            row_a = a[i]
+            for j in range(size):
+                s = sum(row_a[k] * b[k][j] for k in range(size))
+                if i == j:
+                    trace_val += s
+                if i == 0 and j == 0:
+                    corner_val = s
+        model_used = f"Pure-Python CPU ({device_name[:28]})"
+
+    dt_s = max(0.0001, time.perf_counter() - t0)
+    latency_ms = max(1, int(dt_s * 1000))
+    job_tflops = round((2.0 * (size ** 3)) / (dt_s * 1e12), 4)
+    digest = hashlib.sha256(f"{seed}:{size}:{corner_val:.6f}:{trace_val:.6f}".encode("utf-8")).hexdigest()[:16]
+    response_text = (
+        f"Verified {size}x{size} FP32 Matrix Multiply (Seed #{seed}) | "
+        f"Trace={trace_val:.4f} | Corner={corner_val:.4f} | Digest=0x{digest}"
+    )
+    return response_text, model_used, job_tflops, latency_ms
+
+
+def _run_ollama_prompt(llm_model, prompt_text, num_predict=180):
+    """Run local Ollama generation and return (response_text, model_used, tflops, latency_ms)."""
+    t0 = time.perf_counter()
+    gen = http_json(
+        f"{OLLAMA_URL}/api/generate",
+        {
+            "model": llm_model,
+            "prompt": str(prompt_text or "")[:1500],
+            "stream": False,
+            "options": {"num_predict": num_predict, "temperature": 0.4}
+        },
+        timeout=75.0
+    )
+    raw_reply = (gen.get("response") or "").strip()
+    cleaned = re.sub(r"<think>.*?</think>", "", raw_reply, flags=re.DOTALL).strip()
+    response_text = cleaned or raw_reply
+    dt_s = max(0.01, time.perf_counter() - t0)
+    eval_count = int(gen.get("eval_count") or max(1, len(response_text.split())))
+    eval_dur_s = (gen.get("eval_duration") or (dt_s * 1e9)) / 1e9
+    job_tflops = round(((eval_count / max(0.001, eval_dur_s)) * 14e9) / 1e12, 4)
+    return response_text, f"Ollama ({llm_model})", job_tflops, max(1, int(dt_s * 1000))
+
+
+def start_p2p_bridge(wallet, device_name, supports_llm, llm_model, p2p_port=11435, explicit_url="", auto_tunnel=False):
+    """Start local CORS P2P inference endpoint and optionally expose via cloudflared quick tunnel."""
+    if not explicit_url and not auto_tunnel:
+        return None, None, None
+
+    class P2PHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def _send_json(self, code, data):
+            body = json.dumps(data).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_OPTIONS(self):
+            self._send_json(200, {"ok": True})
+
+        def do_GET(self):
+            if self.path.split("?")[0] == "/health":
+                self._send_json(200, {
+                    "ok": True,
+                    "wallet": wallet,
+                    "hardware": device_name,
+                    "supports_llm": supports_llm,
+                    "llm_model": llm_model
+                })
+                return
+            self._send_json(404, {"ok": False, "error": "Not found"})
+
+        def do_POST(self):
+            if self.path.split("?")[0] != "/infer":
+                self._send_json(404, {"ok": False, "error": "Not found"})
+                return
+            try:
+                length = min(16384, int(self.headers.get("Content-Length") or 0))
+                raw = self.rfile.read(length) if length > 0 else b"{}"
+                payload = json.loads(raw.decode("utf-8"))
+                task_type = "tensor_compute" if payload.get("task_type") == "tensor_compute" else "llm_prompt"
+                if task_type == "tensor_compute":
+                    resp, model_used, tf, ms = _solve_tensor_compute(
+                        payload.get("matrix_size", 48),
+                        payload.get("matrix_seed") or (int(time.time()) % 900000 + 1000),
+                        device_name
+                    )
+                else:
+                    if not (supports_llm and llm_model):
+                        self._send_json(503, {"ok": False, "error": "Ollama model not active on this P2P node"})
+                        return
+                    prompt = str(payload.get("prompt") or "").strip()
+                    if len(prompt) < 3:
+                        self._send_json(400, {"ok": False, "error": "Prompt too short"})
+                        return
+                    resp, model_used, tf, ms = _run_ollama_prompt(llm_model, prompt)
+
+                poi = hashlib.sha256(f"{wallet}|p2p|{resp[:80]}|{time.time_ns()}".encode("utf-8")).hexdigest()[:16]
+                self._send_json(200, {
+                    "ok": True,
+                    "wallet": wallet,
+                    "hardware": device_name,
+                    "model": model_used,
+                    "response": resp[:3000],
+                    "latency_ms": ms,
+                    "tflops": tf,
+                    "poi_hash": poi
+                })
+            except Exception as ex:
+                self._send_json(500, {"ok": False, "error": str(ex)})
+
+    server = ThreadingHTTPServer(("127.0.0.1", p2p_port), P2PHandler)
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+
+    public_url = (explicit_url or "").strip() or None
+    tunnel_proc = None
+    if not public_url and auto_tunnel:
+        cf_bin = shutil.which("cloudflared")
+        if cf_bin:
+            print(f"\033[96m[*] Starting Cloudflare P2P quick tunnel on 127.0.0.1:{p2p_port}...\033[0m", flush=True)
+            tunnel_proc = subprocess.Popen(
+                [cf_bin, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{p2p_port}"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True
+            )
+            deadline = time.time() + 12.0
+            while time.time() < deadline and tunnel_proc.poll() is None:
+                line = tunnel_proc.stdout.readline()
+                if not line:
+                    continue
+                m = re.search(r"(https://[a-z0-9-]+\.trycloudflare\.com)", line)
+                if m:
+                    public_url = m.group(1)
+                    break
+        else:
+            print("\033[93m[!] --p2p set without cloudflared in PATH; pass --p2p-url https://... to advertise publicly.\033[0m", flush=True)
+
+    return public_url, server, tunnel_proc
 
 
 def solve_poi_challenge(challenge, wallet, poi_hash):
@@ -505,64 +678,24 @@ def execute_live_mesh_job(api_url, job, wallet, slot, device_name, supports_llm,
     """Fulfill a live client prompt (Ollama) or distributed tensor verification job (CPU/GPU)."""
     job_id = job.get("job_id")
     task_type = job.get("task_type", "llm_prompt")
-    t0 = time.perf_counter()
     response_text = None
     model_used = None
     job_tflops = 0.0
+    latency_ms = 1
 
     if task_type == "tensor_compute":
-        size = max(24, min(96, int(job.get("matrix_size") or 48)))
-        seed = int(job.get("matrix_seed") or 12345)
-        try:
-            import numpy as np
-            rng = np.random.default_rng(seed)
-            a = rng.standard_normal((size, size), dtype=np.float32)
-            b = rng.standard_normal((size, size), dtype=np.float32)
-            c = np.matmul(a, b)
-            trace_val = float(np.trace(c))
-            corner_val = float(c[0, 0])
-            model_used = f"NumPy Tensor ({device_name[:28]})"
-        except Exception:
-            a = [[math.sin((i + 1) * (j + 1) + seed) for j in range(size)] for i in range(size)]
-            b = [[math.cos((i + 1) + (j + 1) * seed) for j in range(size)] for i in range(size)]
-            trace_val = 0.0
-            corner_val = 0.0
-            for i in range(size):
-                row_a = a[i]
-                for j in range(size):
-                    s = sum(row_a[k] * b[k][j] for k in range(size))
-                    if i == j:
-                        trace_val += s
-                    if i == 0 and j == 0:
-                        corner_val = s
-            model_used = f"Pure-Python CPU ({device_name[:28]})"
-
-        dt_s = max(0.0001, time.perf_counter() - t0)
-        job_tflops = round((2.0 * (size ** 3)) / (dt_s * 1e12), 4)
-        digest = hashlib.sha256(f"{seed}:{size}:{corner_val:.6f}:{trace_val:.6f}".encode("utf-8")).hexdigest()[:16]
-        response_text = (
-            f"Verified {size}x{size} FP32 Matrix Multiply (Seed #{seed}) | "
-            f"Trace={trace_val:.4f} | Corner={corner_val:.4f} | Digest=0x{digest}"
+        response_text, model_used, job_tflops, latency_ms = _solve_tensor_compute(
+            job.get("matrix_size") or 48,
+            job.get("matrix_seed") or 12345,
+            device_name
         )
     elif task_type == "llm_prompt" and supports_llm and llm_model:
         try:
-            gen = http_json(
-                f"{OLLAMA_URL}/api/generate",
-                {
-                    "model": llm_model,
-                    "prompt": job.get("prompt", ""),
-                    "stream": False,
-                    "options": {"num_predict": 160, "temperature": 0.4}
-                },
-                timeout=75.0
+            response_text, model_used, job_tflops, latency_ms = _run_ollama_prompt(
+                llm_model,
+                job.get("prompt", ""),
+                num_predict=160
             )
-            raw_reply = (gen.get("response") or "").strip()
-            cleaned = re.sub(r"<think>.*?</think>", "", raw_reply, flags=re.DOTALL).strip()
-            response_text = cleaned or raw_reply
-            eval_count = int(gen.get("eval_count") or max(1, len(response_text.split())))
-            eval_dur_s = (gen.get("eval_duration") or (max(0.01, time.perf_counter() - t0) * 1e9)) / 1e9
-            job_tflops = round(((eval_count / max(0.001, eval_dur_s)) * 14e9) / 1e12, 4)
-            model_used = f"Ollama ({llm_model})"
         except Exception as ex:
             print(f"\033[93m[!] Ollama execution failed for {job_id}: {ex}\033[0m", flush=True)
             return None
@@ -570,7 +703,6 @@ def execute_live_mesh_job(api_url, job, wallet, slot, device_name, supports_llm,
     if not response_text:
         return None
 
-    latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
     job_poi_hash = hashlib.sha256(f"{wallet}|{slot or 0}|{job_id}|{response_text[:80]}|{time.time_ns()}".encode("utf-8")).hexdigest()[:16]
     c_nonce, c_solution = solve_poi_challenge(active_challenge, wallet, job_poi_hash)
     return http_json(
@@ -594,7 +726,7 @@ def send_heartbeat(
     api_url, node_id, wallet, tflops, job_id, poi_hash, reward,
     hardware, vram_gb, has_cuda, engine_mode,
     challenge_nonce=None, challenge_solution=None,
-    supports_llm=False, llm_model=None
+    supports_llm=False, llm_model=None, p2p_endpoint=None
 ):
     try:
         payload = {
@@ -612,6 +744,8 @@ def send_heartbeat(
         }
         if llm_model:
             payload["llm_model"] = llm_model
+        if p2p_endpoint:
+            payload["p2p_endpoint"] = p2p_endpoint
         if challenge_nonce is not None and challenge_solution is not None:
             payload["challenge_nonce"] = challenge_nonce
             payload["challenge_solution"] = challenge_solution
@@ -638,7 +772,11 @@ def resolve_wallet(wallet_arg):
     return wallet
 
 
-def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, network="devnet", mode="auto", max_epochs=0):
+def run_node_loop(
+    has_cuda, device_name, vram_gb, wallet_address, api_url,
+    network="devnet", mode="auto", max_epochs=0,
+    p2p_auto=False, p2p_url="", p2p_port=11435
+):
     slot = get_solana_devnet_slot(api_url)
     slot_str = f"#{slot:,}" if slot is not None else "Offline Fallback"
     print(f"  \033[92m✔ Settlement Network:\033[0m Solana {network.upper()} ({slot_str})")
@@ -650,12 +788,18 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
     engine_mode = probe["engine_mode"]
     llm_model = None if mode == "tensor" else (check_loaded_ollama_model() or check_any_ollama_model())
     supports_llm = bool(llm_model)
+    p2p_endpoint, p2p_srv, tunnel_proc = start_p2p_bridge(
+        wallet_address, device_name, supports_llm, llm_model,
+        p2p_port=p2p_port, explicit_url=p2p_url, auto_tunnel=p2p_auto
+    )
     print(f"  \033[92m✔ Compute Engine:\033[0m     {engine_mode}")
     print(f"  \033[92m✔ Live Mesh Jobs:\033[0m     Tensor Compute" + (f" + Ollama ({llm_model})" if supports_llm else " (CPU/Old PC Compatible)"))
+    if p2p_endpoint:
+        print(f"  \033[92m✔ Direct P2P Tunnel:\033[0m  {p2p_endpoint}")
     print("-" * 96)
 
     node_id = "0x" + hashlib.sha256(wallet_address.encode()).hexdigest()[:16].upper()
-    reg = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode, supports_llm, llm_model)
+    reg = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode, supports_llm, llm_model, p2p_endpoint)
     local_total, history = load_or_init_ledger(wallet_address)
 
     hard_reject_codes = {"INVALID_WALLET", "IP_WALLET_LIMIT_REACHED"}
@@ -718,7 +862,8 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
                 challenge_nonce=c_nonce,
                 challenge_solution=c_solution,
                 supports_llm=supports_llm,
-                llm_model=llm_model
+                llm_model=llm_model,
+                p2p_endpoint=p2p_endpoint
             )
 
             if hb.get("status") == "ACK":
@@ -734,7 +879,7 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
                 if hb.get("next_challenge"):
                     active_challenge = hb["next_challenge"]
                 else:
-                    refreshed = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode, supports_llm, llm_model)
+                    refreshed = register_node(api_url, wallet_address, device_name, vram_gb, has_cuda, engine_mode, supports_llm, llm_model, p2p_endpoint)
                     if refreshed.get("success") and refreshed.get("challenge"):
                         active_challenge = refreshed["challenge"]
                 sync_badge = f"\033[91m[REJECTED: {hb.get('code', 'VERIFY')}]\033[0m"
@@ -784,6 +929,17 @@ def run_node_loop(has_cuda, device_name, vram_gb, wallet_address, api_url, netwo
             time.sleep(max(1.0, 12.0 - res["elapsed_s"]))
     except KeyboardInterrupt:
         print("\n\033[91m[!] Node gracefully disconnected from DecentralizedAI Testnet.\033[0m")
+    finally:
+        if p2p_srv:
+            try:
+                p2p_srv.shutdown()
+            except Exception:
+                pass
+        if tunnel_proc:
+            try:
+                tunnel_proc.terminate()
+            except Exception:
+                pass
 
     print(f"\n\033[92m[✔] Session Summary:\033[0m Total Recorded Points: \033[1m{total_rewards:.4f} $DEAI (Testnet)\033[0m")
     print(f"    Wallet: \033[94m{wallet_address}\033[0m")
@@ -798,10 +954,17 @@ if __name__ == "__main__":
     parser.add_argument("--local", action="store_true", help="Use http://localhost:8000 instead of live Vercel API")
     parser.add_argument("--mode", type=str, default="auto", choices=["auto", "tensor", "ollama"], help="Compute engine mode")
     parser.add_argument("--epochs", type=int, default=0, help="Stop after N epochs (0 = continuous)")
+    parser.add_argument("--p2p", action="store_true", help="Expose local CORS P2P inference bridge (+ auto cloudflared tunnel if installed)")
+    parser.add_argument("--p2p-url", type=str, default=os.environ.get("DEAI_P2P_URL", ""), help="Explicit public https:// P2P tunnel URL for direct client queries")
+    parser.add_argument("--p2p-port", type=int, default=11435, help="Local port for P2P CORS bridge (default 11435)")
     args = parser.parse_args()
 
     api_target = "http://localhost:8000" if args.local else args.api.rstrip("/")
     print_banner()
     wallet = resolve_wallet(args.wallet)
     has_cuda, dev, vram = detect_hardware()
-    run_node_loop(has_cuda, dev, vram, wallet, api_target, args.network, args.mode, args.epochs)
+    run_node_loop(
+        has_cuda, dev, vram, wallet, api_target,
+        args.network, args.mode, args.epochs,
+        args.p2p, args.p2p_url, args.p2p_port
+    )

@@ -642,9 +642,42 @@
     lucide.createIcons();
 
     const params = new URLSearchParams(window.location.search);
-    const API_BASE = params.get('local') === '1'
+    const PRIMARY_API = params.get('local') === '1'
       ? 'http://localhost:8000'
       : 'https://decentralized-ai-beta.vercel.app';
+    const CLOUDFLARE_API_BASE = (params.get('cf_api') || '').trim().replace(/\/+$/, '');
+    const ALT_API_BASE = (params.get('alt_api') || '').trim().replace(/\/+$/, '');
+    let API_BASE = PRIMARY_API;
+
+    async function fetchWithApiFailover(path, init = {}) {
+      const candidates = [API_BASE];
+      if (API_BASE !== PRIMARY_API) candidates.push(PRIMARY_API);
+      if (CLOUDFLARE_API_BASE && !candidates.includes(CLOUDFLARE_API_BASE)) {
+        candidates.push(CLOUDFLARE_API_BASE);
+      }
+      if (ALT_API_BASE && !candidates.includes(ALT_API_BASE)) {
+        candidates.push(ALT_API_BASE);
+      }
+
+      let lastRes = null;
+      let lastErr = null;
+      for (const base of candidates) {
+        try {
+          const opts = init.signal ? init : { ...init, signal: AbortSignal.timeout(7000) };
+          const res = await fetch(`${base}${path}`, opts);
+          const isQuotaOrEdgeFail = res.status === 402 || res.status === 429 || res.status >= 500;
+          if (!isQuotaOrEdgeFail || base === candidates[candidates.length - 1]) {
+            API_BASE = base;
+            return res;
+          }
+          lastRes = res;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (lastRes) return lastRes;
+      throw lastErr || new Error('All API backends unreachable');
+    }
 
     let latestLeaders = [];
 
@@ -695,11 +728,14 @@
         const verifiedTag = m.wallet_verified
           ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[9px] font-bold border border-cyan-500/20" title="Valid Ed25519 Solana Wallet">SOL ✔</span>'
           : '';
+        const p2pTag = m.p2p_endpoint
+          ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 text-[9px] font-bold border border-violet-500/25" title="Direct P2P Tunnel Ready">P2P</span>'
+          : '';
         return `
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3 px-4 font-bold text-white">#${m.rank}</td>
             <td class="py-3 px-4">${badge}</td>
-            <td class="py-3 px-4 text-emerald-300" title="${escapeHtml(m.wallet)}">${escapeHtml(m.wallet_short)}${verifiedTag}</td>
+            <td class="py-3 px-4 text-emerald-300" title="${escapeHtml(m.wallet)}">${escapeHtml(m.wallet_short)}${verifiedTag}${p2pTag}</td>
             <td class="py-3 px-4 text-zinc-300">${escapeHtml(m.hardware)}</td>
             <td class="py-3 px-4 text-cyan-400">${escapeHtml(m.engine_mode)}</td>
             <td class="py-3 px-4 text-zinc-300">${Number(m.tflops || 0).toFixed(3)}</td>
@@ -714,10 +750,10 @@
       let gotTelemetry = false;
       try {
         const [telRes, lbRes, payRes, jobsRes] = await Promise.all([
-          fetch(`${API_BASE}/api/telemetry`, { signal: AbortSignal.timeout(5000) }),
-          fetch(`${API_BASE}/api/nodes/leaderboard`, { signal: AbortSignal.timeout(5000) }),
-          fetch(`${API_BASE}/api/payouts`, { signal: AbortSignal.timeout(5000) }).catch(() => null),
-          fetch(`${API_BASE}/api/jobs/status?recent=1`, { signal: AbortSignal.timeout(5000) }).catch(() => null)
+          fetchWithApiFailover('/api/telemetry', { signal: AbortSignal.timeout(5000) }),
+          fetchWithApiFailover('/api/nodes/leaderboard', { signal: AbortSignal.timeout(5000) }),
+          fetchWithApiFailover('/api/payouts', { signal: AbortSignal.timeout(5000) }).catch(() => null),
+          fetchWithApiFailover('/api/jobs/status?recent=1', { signal: AbortSignal.timeout(5000) }).catch(() => null)
         ]);
 
         if (telRes.ok) {
@@ -837,6 +873,44 @@
       `).join('');
     }
 
+    function renderCompletedMeshResult(opts) {
+      const resultBox = document.getElementById('job-result-box');
+      document.getElementById('res-job-id').innerText = opts.jobId;
+      document.getElementById('res-worker').innerText = opts.workerLabel;
+      document.getElementById('res-model').innerText = opts.model;
+      document.getElementById('res-latency').innerText = `${opts.latencyMs} ms`;
+      document.getElementById('res-poi').innerText = opts.poiHash || '--';
+      document.getElementById('res-output').innerText = opts.response || '';
+      resultBox.classList.remove('hidden');
+    }
+
+    async function tryDirectP2pMiner(payload, statusEl) {
+      const p2pNodes = (latestLeaders || []).filter((m) =>
+        m && m.online && m.p2p_endpoint && (payload.task_type === 'tensor_compute' || m.supports_llm)
+      );
+      if (!p2pNodes.length) return null;
+
+      for (const node of p2pNodes.slice(0, 2)) {
+        try {
+          statusEl.innerText = `Stage 1 (Direct P2P): Connecting to ${node.wallet_short} (${node.hardware}) — 0 server quota used...`;
+          statusEl.className = 'text-xs font-mono text-violet-300';
+          const timeoutMs = payload.task_type === 'llm_prompt' ? 22000 : 7000;
+          const r = await fetch(`${node.p2p_endpoint}/infer`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(timeoutMs)
+          });
+          if (!r.ok) continue;
+          const out = await r.json();
+          if (out && out.ok && out.response) {
+            return { node, out };
+          }
+        } catch {}
+      }
+      return null;
+    }
+
     async function submitMeshJob() {
       const statusEl = document.getElementById('job-status-line');
       const btn = document.getElementById('dispatch-job-btn');
@@ -853,17 +927,38 @@
         payload.prompt = prompt;
       } else {
         payload.matrix_size = Number(document.getElementById('mesh-matrix-size').value || 48);
+        payload.matrix_seed = Math.floor(1000 + Math.random() * 900000);
       }
 
       if (jobPollTimer) { clearInterval(jobPollTimer); jobPollTimer = null; }
       btn.disabled = true;
       btn.classList.add('opacity-60');
-      statusEl.innerText = 'Submitting job to DecentralizedAI Mesh queue...';
-      statusEl.className = 'text-xs font-mono text-cyan-400';
       resultBox.classList.add('hidden');
 
+      // Stage 1: Direct P2P Miner first (0 Vercel / 0 Cloudflare calls)
+      const p2pHit = await tryDirectP2pMiner(payload, statusEl);
+      if (p2pHit) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+        statusEl.innerText = `Direct P2P Completed by ${p2pHit.node.wallet_short} (0 Vercel / 0 Cloudflare quota used).`;
+        statusEl.className = 'text-xs font-mono text-emerald-400';
+        renderCompletedMeshResult({
+          jobId: 'P2P-DIRECT',
+          workerLabel: `${p2pHit.node.wallet_short} (${p2pHit.node.hardware})`,
+          model: `${p2pHit.out.model || currentJobMode} [P2P Direct]`,
+          latencyMs: Number(p2pHit.out.latency_ms || 0),
+          poiHash: p2pHit.out.poi_hash || '--',
+          response: p2pHit.out.response
+        });
+        return;
+      }
+
+      // Stage 2 -> Stage 3 -> Stage 4: Vercel -> Cloudflare Worker -> Alt Standalone Server
+      statusEl.innerText = 'Submitting job via Mesh Failover Router (Vercel → Cloudflare → Alt Server)...';
+      statusEl.className = 'text-xs font-mono text-cyan-400';
+
       try {
-        const res = await fetch(`${API_BASE}/api/jobs/submit`, {
+        const res = await fetchWithApiFailover('/api/jobs/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -875,17 +970,20 @@
 
         const jobId = data.job_id;
         const neededCount = currentJobMode === 'llm_prompt' ? data.online_llm_nodes : data.online_nodes;
+        const backendTag = API_BASE === CLOUDFLARE_API_BASE && CLOUDFLARE_API_BASE
+          ? 'Cloudflare Edge'
+          : (API_BASE === ALT_API_BASE && ALT_API_BASE ? 'Alt Node Server' : 'Mesh Queue');
         statusEl.innerText = data.status === 'COMPLETED'
-          ? `Job ${jobId} executed immediately on Cloud Node — loading output...`
+          ? `Job ${jobId} executed immediately on ${backendTag} — loading output...`
           : (neededCount > 0
             ? `Job ${jobId} queued (${neededCount} matching worker online) — waiting for execution...`
-            : `Job ${jobId} queued (0 community workers online — waiting briefly before Cloud fallback / pickup)...`);
+            : `Job ${jobId} queued (0 community workers online — waiting briefly before Cloud fallback)...`);
 
         let polls = 0;
         const pollOnce = async () => {
           polls += 1;
           try {
-            const stRes = await fetch(`${API_BASE}/api/jobs/status?id=${encodeURIComponent(jobId)}`);
+            const stRes = await fetchWithApiFailover(`/api/jobs/status?id=${encodeURIComponent(jobId)}`);
             if (!stRes.ok) return;
             const job = await stRes.json();
 
@@ -902,31 +1000,32 @@
                 : 'Cloud fallback (0 miner pts)';
               statusEl.innerText = `Completed cleanly by ${job.assigned_wallet_short || 'Cloud Node'} (${rewardText}).`;
               statusEl.className = 'text-xs font-mono text-emerald-400';
-              document.getElementById('res-job-id').innerText = job.job_id;
-              document.getElementById('res-worker').innerText = `${job.assigned_wallet_short || 'Cloud Node'} (${job.assigned_hardware || 'Worker'})`;
-              document.getElementById('res-model').innerText = job.model || job.task_type;
-              document.getElementById('res-latency').innerText = `${job.latency_ms} ms`;
-              document.getElementById('res-poi').innerText = job.poi_hash || '--';
-              document.getElementById('res-output').innerText = job.response || '';
-              resultBox.classList.remove('hidden');
+              renderCompletedMeshResult({
+                jobId: job.job_id,
+                workerLabel: `${job.assigned_wallet_short || 'Cloud Node'} (${job.assigned_hardware || 'Worker'})`,
+                model: job.model || job.task_type,
+                latencyMs: job.latency_ms,
+                poiHash: job.poi_hash || '--',
+                response: job.response || ''
+              });
               syncLiveTelemetry();
-            } else if (job.status === 'EXPIRED' || polls >= 75) {
+            } else if (job.status === 'EXPIRED' || polls >= 40) {
               if (jobPollTimer) { clearInterval(jobPollTimer); jobPollTimer = null; }
               btn.disabled = false;
               btn.classList.remove('opacity-60');
-              statusEl.innerText = 'Expired: no online Ollama worker claimed this AI prompt. Try "Distributed Tensor Job" for instant Cloud/CPU execution, or connect a miner with start_miner.bat.';
+              statusEl.innerText = 'Expired: no online Ollama worker claimed this AI prompt. Try "Distributed Tensor Job" or run worker_node.py --p2p.';
               statusEl.className = 'text-xs font-mono text-rose-400';
             }
           } catch {}
         };
         await pollOnce();
         if (document.getElementById('dispatch-job-btn').disabled) {
-          jobPollTimer = setInterval(pollOnce, 1200);
+          jobPollTimer = setInterval(pollOnce, 2500);
         }
       } catch (err) {
         btn.disabled = false;
         btn.classList.remove('opacity-60');
-        statusEl.innerText = `Dispatch failed: ${err.message}`;
+        statusEl.innerText = `API Request Rejected: All compute nodes & fallback servers unavailable (${err && err.message ? err.message : '503'}).`;
         statusEl.className = 'text-xs font-mono text-rose-400';
       }
     }
@@ -1254,7 +1353,7 @@
     }
 
     async function registerBrowserNode(wallet, hw) {
-      const regRes = await fetch(`${API_BASE}/api/nodes/register`, {
+      const regRes = await fetchWithApiFailover('/api/nodes/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1346,7 +1445,7 @@
         const timeStr = new Date().toLocaleTimeString();
 
         try {
-          const hbRes = await fetch(`${API_BASE}/api/nodes/heartbeat`, {
+          const hbRes = await fetchWithApiFailover('/api/nodes/heartbeat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

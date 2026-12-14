@@ -40,6 +40,7 @@ module.exports = async (req, res) => {
           verified_cluster: m.verified_cluster || null,
           supports_llm: Boolean(m.supports_llm),
           llm_model: m.llm_model || null,
+          p2p_endpoint: m.p2p_endpoint || null,
           jobs_completed: Number(m.jobs_completed || 0),
           epochs: Number(m.epochs || 0),
           online,

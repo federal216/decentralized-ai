@@ -142,6 +142,27 @@ function sanitizeText(val, maxLen, fallback) {
   return cleaned ? cleaned.slice(0, maxLen) : fallback;
 }
 
+function sanitizeP2pEndpoint(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 160 || !trimmed.startsWith('https://')) return null;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    const host = (u.hostname || '').toLowerCase();
+    if (!host || !host.includes('.') || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+      return null;
+    }
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
+      return null;
+    }
+    const cleanPath = (u.pathname || '').replace(/\/+$/, '');
+    return `${u.origin}${cleanPath}`;
+  } catch {
+    return null;
+  }
+}
+
 function clampNumber(val, min, max, fallback = 0) {
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
@@ -603,6 +624,7 @@ module.exports = {
   rpcCall,
   shortenWallet,
   sanitizeText,
+  sanitizeP2pEndpoint,
   clampNumber,
   getJsonBlob,
   putJsonBlob,

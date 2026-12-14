@@ -1,0 +1,13 @@
+name = "decentralized-ai-edge"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[vars]
+SOLANA_DEVNET_RPC = "https://api.devnet.solana.com"
+DEAI_PAYOUT_MINT = "HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL"
+DEAI_PAYOUT_VAULT_WALLET = "7LuKJHdnhGSZumntxyJnmNhBt1P1MUvnhvYio5MkfaMM"
+DEAI_FIRST_PAYOUT_UTC = "2027-02-01T00:00:00.000Z"
+DEAI_MONTHLY_POOL = "10416"
