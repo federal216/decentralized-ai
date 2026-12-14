@@ -2,6 +2,7 @@ const {
   TOKEN_MINT,
   SOLANA_DEVNET_RPC,
   MONTHLY_POOL_BUDGET,
+  FIRST_PAYOUT_UTC,
   isValidSolanaWallet,
   getJsonBlob,
   putJsonBlob,
@@ -90,6 +91,22 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
         period: periodKey,
         batch: existingBatch
       };
+    }
+
+    const firstPayoutMs = Date.parse(FIRST_PAYOUT_UTC);
+    const periodMs = Date.parse(`${periodKey}T00:00:00.000Z`);
+    if (Number.isFinite(firstPayoutMs) && Number.isFinite(periodMs) && periodMs < firstPayoutMs) {
+      const lockedRecord = {
+        period: periodKey,
+        status: 'LOCKED_UNTIL_FIRST_PAYOUT',
+        dry_run: false,
+        first_payout_utc: FIRST_PAYOUT_UTC,
+        reason: `First payout unlocks ${FIRST_PAYOUT_UTC.slice(0, 10)} (30-day post-launch LP protection)`,
+        tx_signatures: [],
+        processed_at: now.toISOString()
+      };
+      await putJsonBlob(batchPath, lockedRecord);
+      return lockedRecord;
     }
   }
 

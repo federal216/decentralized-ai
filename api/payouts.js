@@ -2,6 +2,7 @@ const {
   TOKEN_MINT,
   SOLANA_DEVNET_RPC,
   MONTHLY_POOL_BUDGET,
+  FIRST_PAYOUT_UTC,
   setCors,
   setEdgeCache,
   isValidSolanaWallet,
@@ -129,7 +130,8 @@ module.exports = async (req, res) => {
 
     return res.status(200).json({
       schedule: '0 0 1 * *',
-      schedule_human: '1st of every month at 00:00 UTC',
+      schedule_human: '1st of every month at 00:00 UTC (first payout Feb 1, 2027)',
+      first_payout_utc: FIRST_PAYOUT_UTC,
       next_payout_utc: getNextFirstOfMonthIso(),
       token_mint: TOKEN_MINT,
       monthly_pool_budget: MONTHLY_POOL_BUDGET,

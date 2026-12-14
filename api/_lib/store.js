@@ -570,10 +570,17 @@ async function fetchSolanaDevnetInfo() {
   return { slot, supplyUi };
 }
 
+const FIRST_PAYOUT_UTC = (process.env.DEAI_FIRST_PAYOUT_UTC || '2027-02-01T00:00:00.000Z').trim();
+
 function getNextFirstOfMonthIso(fromDate = new Date()) {
   const y = fromDate.getUTCFullYear();
   const m = fromDate.getUTCMonth();
-  return new Date(Date.UTC(y, m + 1, 1, 0, 0, 0)).toISOString();
+  const nextFirst = new Date(Date.UTC(y, m + 1, 1, 0, 0, 0));
+  const firstMs = Date.parse(FIRST_PAYOUT_UTC);
+  if (Number.isFinite(firstMs) && nextFirst.getTime() < firstMs) {
+    return new Date(firstMs).toISOString();
+  }
+  return nextFirst.toISOString();
 }
 
 module.exports = {
@@ -585,6 +592,7 @@ module.exports = {
   MAX_REWARD_PER_HEARTBEAT,
   WALLET_VERIFY_TTL_MS,
   MONTHLY_POOL_BUDGET,
+  FIRST_PAYOUT_UTC,
   getPersistenceMode,
   hasBlobCredentials,
   setCors,

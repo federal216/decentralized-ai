@@ -38,7 +38,7 @@ curl -sSL https://federal216.github.io/decentralized-ai/scripts/worker_node.py -
 * **Live Telemetry JSON:** [`GET /api/telemetry`](https://decentralized-ai-beta.vercel.app/api/telemetry)
 * **Live Leaderboard JSON:** [`GET /api/nodes/leaderboard`](https://decentralized-ai-beta.vercel.app/api/nodes/leaderboard)
 * **Live Mesh Job Dispatch:** [`POST /api/jobs/submit`](https://decentralized-ai-beta.vercel.app/api/jobs/submit) & [`GET /api/jobs/status?recent=1`](https://decentralized-ai-beta.vercel.app/api/jobs/status?recent=1)
-* **Auto-Payout Schedule JSON:** [`GET /api/payouts`](https://decentralized-ai-beta.vercel.app/api/payouts) *(Runs 1st of every month at 00:00 UTC)*
+* **Auto-Payout Schedule JSON:** [`GET /api/payouts`](https://decentralized-ai-beta.vercel.app/api/payouts) *(First payout Feb 1, 2027 at 00:00 UTC, then 1st monthly)*
 * **Whitepaper v2.0:** [whitepaper.html](https://federal216.github.io/decentralized-ai/whitepaper.html)
 * **Litepaper:** [litepaper.md](litepaper.md)
 * **Founder X:** [@ibrahimkarakoc_](https://x.com/ibrahimkarakoc_)
@@ -49,8 +49,8 @@ curl -sSL https://federal216.github.io/decentralized-ai/scripts/worker_node.py -
 
 * **Solana Wallet Validation:** Every registered wallet must be a valid Ed25519 Solana address (e.g., Phantom or Solflare) — zero SOL balance or email is required to join the Testnet.
 * **Single-Use PoI Challenge:** Each epoch requires solving a server-issued nonce challenge alongside local hardware compute.
-* **IP Sybil Protection:** Max 5 distinct wallets registered per IP within 24 hours.
-* **1st-of-Month Auto-Payout (`0 0 1 * *`):** On the 1st of every month at `00:00 UTC`, Vercel Cron calculates verified proportional `$DEAI` shares against the monthly pool (`10,416 $DEAI` Year-1 rate) and executes SPL transfers automatically when the Payout Vault is funded.
+* **IP Sybil Protection:** Max 50 distinct wallets registered per IP within 24 hours.
+* **1st-of-Month Auto-Payout (`0 0 1 * *`):** First payout unlocks on **Feb 1, 2027 at 00:00 UTC** (30-day post-launch LP protection), then on the 1st of every month Vercel Cron calculates verified proportional `$DEAI` shares against the monthly pool (`10,416 $DEAI` Year-1 rate) and executes SPL transfers automatically when the Payout Vault is funded.
 
 ---
 
