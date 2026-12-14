@@ -789,15 +789,15 @@
           const data = await telRes.json();
           gotTelemetry = true;
           if (data.solana_slot) document.getElementById('block-height').innerText = data.solana_slot;
-          document.getElementById('node-count').innerText = (data.active_gpu_nodes ?? 0).toLocaleString();
-          document.getElementById('stat-nodes').innerText = (data.active_gpu_nodes ?? 0).toLocaleString();
-          document.getElementById('mesh-all-count').innerText = (data.active_gpu_nodes ?? 0).toLocaleString();
-          document.getElementById('mesh-llm-count').innerText = (data.llm_ready_nodes ?? 0).toLocaleString();
-          document.getElementById('stat-registered').innerText = `${(data.registered_miners ?? 0).toLocaleString()} registered wallets`;
+          document.getElementById('node-count').innerText = (data.active_gpu_nodes ?? 0).toLocaleString('en-US');
+          document.getElementById('stat-nodes').innerText = (data.active_gpu_nodes ?? 0).toLocaleString('en-US');
+          document.getElementById('mesh-all-count').innerText = (data.active_gpu_nodes ?? 0).toLocaleString('en-US');
+          document.getElementById('mesh-llm-count').innerText = (data.llm_ready_nodes ?? 0).toLocaleString('en-US');
+          document.getElementById('stat-registered').innerText = `${(data.registered_miners ?? 0).toLocaleString('en-US')} registered wallets`;
           document.getElementById('mesh-compute').innerText = `${Number(data.mesh_compute_tflops || 0).toFixed(2)} TFLOPS`;
           document.getElementById('stat-tflops').innerText = Number(data.mesh_compute_tflops || 0).toFixed(2);
           document.getElementById('stat-points').innerText = Number(data.total_mined_rewards || 0).toFixed(4);
-          document.getElementById('stat-epochs').innerText = `${(data.total_epochs ?? 0).toLocaleString()} verified epochs`;
+          document.getElementById('stat-epochs').innerText = `${(data.total_epochs ?? 0).toLocaleString('en-US')} verified epochs`;
           if (data.devnet_supply) document.getElementById('stat-supply').innerText = data.devnet_supply;
         }
 
@@ -814,9 +814,9 @@
           }
           if (p.monthly_pool_budget != null) {
             const yrTag = p.halving_year ? ` (Yr ${p.halving_year} Halving)` : '';
-            document.getElementById('payout-pool').innerText = `${Number(p.monthly_pool_budget).toLocaleString()} $DEAI${yrTag}`;
+            document.getElementById('payout-pool').innerText = `${Number(p.monthly_pool_budget).toLocaleString('en-US')} $DEAI${yrTag}`;
           }
-          document.getElementById('payout-eligible').innerText = (p.eligible_verified_miners ?? 0).toLocaleString();
+          document.getElementById('payout-eligible').innerText = (p.eligible_verified_miners ?? 0).toLocaleString('en-US');
           document.getElementById('payout-unpaid').innerText = Number(p.total_unpaid_points || 0).toFixed(4);
         }
 
