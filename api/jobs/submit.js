@@ -7,8 +7,10 @@ const {
   putJsonBlob,
   listAllMiners,
   checkIpActionLimit,
-  executeDeterministicTensorJob
+  executeCloudFallbackJob
 } = require('../_lib/store');
+
+const ALLOWED_TASK_TYPES = new Set(['llm_prompt', 'tensor_compute', 'cpu_compute', 'render_frame']);
 
 module.exports = async (req, res) => {
   setCors(res);
@@ -26,7 +28,7 @@ module.exports = async (req, res) => {
     }
 
     const body = req.body || {};
-    const taskType = body.task_type === 'tensor_compute' ? 'tensor_compute' : 'llm_prompt';
+    const taskType = ALLOWED_TASK_TYPES.has(body.task_type) ? body.task_type : 'llm_prompt';
     const rawPrompt = sanitizeText(body.prompt, 500, '');
 
     if (taskType === 'llm_prompt' && rawPrompt.length < 3) {
@@ -39,8 +41,17 @@ module.exports = async (req, res) => {
     const matrixSize = taskType === 'tensor_compute'
       ? Math.round(clampNumber(body.matrix_size, 24, 96, 48))
       : null;
-    const matrixSeed = taskType === 'tensor_compute'
-      ? crypto.randomInt(1000, 999999)
+    const cpuWorkUnits = taskType === 'cpu_compute'
+      ? Math.round(clampNumber(body.cpu_work_units, 20000, 150000, 60000))
+      : null;
+    const renderWidth = taskType === 'render_frame'
+      ? Math.round(clampNumber(body.render_width, 64, 160, 96))
+      : null;
+    const renderHeight = taskType === 'render_frame'
+      ? Math.round(clampNumber(body.render_height, 36, 90, 54))
+      : null;
+    const taskSeed = taskType !== 'llm_prompt'
+      ? (Number.isFinite(Number(body.matrix_seed)) ? Math.round(clampNumber(body.matrix_seed, 100, 999999, 12345)) : crypto.randomInt(1000, 999999))
       : null;
 
     const miners = await listAllMiners();
@@ -50,16 +61,27 @@ module.exports = async (req, res) => {
       return Number.isFinite(seenMs) && nowMs - seenMs <= ONLINE_WINDOW_MS;
     });
     const onlineLlmNodes = onlineMiners.filter((m) => m.supports_llm === true);
+    const onlineCpuNodes = onlineMiners.filter((m) => m.supports_cpu_rental === true);
+    const onlineRenderNodes = onlineMiners.filter((m) => m.supports_render === true);
 
     const jobId = `job_${crypto.randomBytes(8).toString('hex')}`;
+    const promptLabel = taskType === 'llm_prompt'
+      ? rawPrompt
+      : taskType === 'cpu_compute'
+        ? `CPU Compute Rental Batch (${cpuWorkUnits.toLocaleString('en-US')} iters, Seed #${taskSeed})`
+        : taskType === 'render_frame'
+          ? `3D PBR Raytrace Frame (${renderWidth}x${renderHeight}, Seed #${taskSeed})`
+          : `Verify ${matrixSize}x${matrixSize} FP32 Matrix Multiply (Seed #${taskSeed})`;
+
     let job = {
       job_id: jobId,
       task_type: taskType,
-      prompt: taskType === 'llm_prompt'
-        ? rawPrompt
-        : `Verify ${matrixSize}x${matrixSize} FP32 Matrix Multiply (Seed #${matrixSeed})`,
+      prompt: promptLabel,
       matrix_size: matrixSize,
-      matrix_seed: matrixSeed,
+      matrix_seed: taskSeed,
+      cpu_work_units: cpuWorkUnits,
+      render_width: renderWidth,
+      render_height: renderHeight,
       status: 'QUEUED',
       created_at: new Date(nowMs).toISOString(),
       expires_at: nowMs + 90 * 1000,
@@ -68,15 +90,23 @@ module.exports = async (req, res) => {
       assigned_hardware: null,
       model: null,
       response: null,
+      preview_image: null,
       latency_ms: null,
       tflops: null,
       poi_hash: null,
       reward_awarded: 0
     };
 
-    // If 0 community miners are currently online, settle tensor_compute immediately on Vercel Cloud
-    if (taskType === 'tensor_compute' && onlineMiners.length === 0) {
-      job = executeDeterministicTensorJob(job);
+    const hasMatchingWorkers = taskType === 'tensor_compute'
+      ? onlineMiners.length > 0
+      : taskType === 'cpu_compute'
+        ? onlineCpuNodes.length > 0
+        : taskType === 'render_frame'
+          ? onlineRenderNodes.length > 0
+          : onlineLlmNodes.length > 0;
+
+    if (taskType !== 'llm_prompt' && !hasMatchingWorkers) {
+      job = executeCloudFallbackJob(job);
     }
 
     await putJsonBlob(`jobs/${jobId}.json`, job);
@@ -88,6 +118,8 @@ module.exports = async (req, res) => {
       status: job.status,
       online_nodes: onlineMiners.length,
       online_llm_nodes: onlineLlmNodes.length,
+      online_cpu_nodes: onlineCpuNodes.length,
+      online_render_nodes: onlineRenderNodes.length,
       expires_in_s: 90
     });
   } catch (err) {

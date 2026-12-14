@@ -1,12 +1,12 @@
 const {
   TOKEN_MINT,
   ONLINE_WINDOW_MS,
-  MONTHLY_POOL_BUDGET,
   getPersistenceMode,
   setCors,
   setEdgeCache,
   listAllMiners,
   fetchSolanaDevnetInfo,
+  getHalvingScheduleInfo,
   getNextFirstOfMonthIso
 } = require('./_lib/store');
 
@@ -29,6 +29,10 @@ module.exports = async (req, res) => {
     });
     const verifiedMiners = miners.filter((m) => m.wallet_verified === true);
     const llmReadyNodes = activeMiners.filter((m) => m.supports_llm === true);
+    const cpuRentalNodes = activeMiners.filter((m) => m.supports_cpu_rental === true);
+    const renderReadyNodes = activeMiners.filter((m) => m.supports_render === true);
+    const nextPayoutIso = getNextFirstOfMonthIso();
+    const halving = getHalvingScheduleInfo(nextPayoutIso);
 
     const activeComputeTflops = Number(
       activeMiners.reduce((acc, m) => acc + (Number(m.tflops) || 0), 0).toFixed(2)
@@ -49,14 +53,20 @@ module.exports = async (req, res) => {
       devnet_supply: chain.supplyUi ? Number(chain.supplyUi).toLocaleString('en-US') : '1,000,000',
       active_gpu_nodes: activeMiners.length,
       llm_ready_nodes: llmReadyNodes.length,
+      cpu_rental_nodes: cpuRentalNodes.length,
+      render_ready_nodes: renderReadyNodes.length,
       registered_miners: miners.length,
       verified_miners: verifiedMiners.length,
       mesh_compute_tflops: activeComputeTflops,
       total_mined_rewards: totalMinedRewards,
       total_epochs: totalEpochs,
       payout_schedule: '0 0 1 * *',
-      next_payout_utc: getNextFirstOfMonthIso(),
-      monthly_pool_budget: MONTHLY_POOL_BUDGET,
+      next_payout_utc: nextPayoutIso,
+      halving_year: halving.halving_year,
+      monthly_pool_budget: halving.monthly_budget,
+      mining_pool_total: halving.mining_pool_total,
+      next_halving_utc: halving.next_halving_utc,
+      halving_schedule: halving.schedule_preview,
       hard_supply_cap: '1,000,000 $DEAI',
       founder_vesting: '500,000 $DEAI (Planned 1-Yr Cliff + 10%/Yr on Mainnet)',
       timestamp: new Date().toISOString()

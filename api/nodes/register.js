@@ -47,8 +47,11 @@ module.exports = async (req, res) => {
     const hardware = sanitizeText(body.hardware, 96, 'Generic Compute Device');
     const engineMode = sanitizeText(body.engine_mode, 64, 'Tensor Matrix Compute');
     const vramGb = Number(clampNumber(body.vram_gb, 0, 1024, 0).toFixed(2));
+    const cpuCores = Math.round(clampNumber(body.cpu_cores, 0, 1024, 0));
     const cuda = Boolean(body.cuda);
     const supportsLlm = Boolean(body.supports_llm);
+    const supportsCpuRental = Boolean(body.supports_cpu_rental);
+    const supportsRender = Boolean(body.supports_render);
     const llmModel = sanitizeText(body.llm_model, 64, null);
     const p2pEndpoint = sanitizeP2pEndpoint(body.p2p_endpoint);
 
@@ -59,8 +62,11 @@ module.exports = async (req, res) => {
           hardware,
           engine_mode: engineMode,
           vram_gb: vramGb,
+          cpu_cores: cpuCores || Number(existing.cpu_cores || 0),
           cuda,
           supports_llm: supportsLlm,
+          supports_cpu_rental: supportsCpuRental,
+          supports_render: supportsRender,
           llm_model: llmModel,
           p2p_endpoint: p2pEndpoint !== null ? p2pEndpoint : (existing.p2p_endpoint || null),
           wallet_verified: true,
@@ -76,8 +82,11 @@ module.exports = async (req, res) => {
           hardware,
           engine_mode: engineMode,
           vram_gb: vramGb,
+          cpu_cores: cpuCores,
           cuda,
           supports_llm: supportsLlm,
+          supports_cpu_rental: supportsCpuRental,
+          supports_render: supportsRender,
           llm_model: llmModel,
           p2p_endpoint: p2pEndpoint,
           wallet_verified: true,

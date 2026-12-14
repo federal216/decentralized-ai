@@ -43,7 +43,7 @@ Total Max Supply: 1,000,000 $DEAI (Non-mintable, Solana SPL)
 │ POOL CATEGORY                        │ TOKENS        │ SHARE   │ ON-CHAIN VESTING RULE                      │
 ├──────────────────────────────────────┼───────────────┼─────────┼────────────────────────────────────────────┤
 │ Founder & Protocol Vault             │ 500,000 $DEAI │ 50.0%   │ 1-Yr Absolute Cliff + 10% Annually (10 Yrs)│
-│ GPU Node Mining & Swarm AI           │ 250,000 $DEAI │ 25.0%   │ 36-Month Halving Curve (Uptime + Workload) │
+│ GPU / CPU / Render Pool              │ 250,000 $DEAI │ 25.0%   │ Annual Halving (10,416 → 5,208 → 2,604/mo)  │
 │ Initial DEX Liquidity ($DEAI / SOL)  │ 150,000 $DEAI │ 15.0%   │ Planned Raydium / Meteora LP (Locked/Burned)│
 │ Ecosystem & Tier-1 CEX Listings      │ 100,000 $DEAI │ 10.0%   │ 24-Month Linear Milestone Timelock         │
 └──────────────────────────────────────┴───────────────┴─────────┴────────────────────────────────────────────┘
@@ -51,7 +51,7 @@ Total Max Supply: 1,000,000 $DEAI (Non-mintable, Solana SPL)
 
 * **Day-1 Circulating Supply:** Exactly **150,000 $DEAI (15%)**.
 * **Founder Dumping Protection:** The founder cannot touch a single token for 365 days, followed by a disciplined 10-year release schedule (50,000 $DEAI/year).
-* **Free Open AI API (No Burn Needed):** With a hard 1,000,000 non-mintable supply cap, no inflationary burn tax is needed—developers use the community mesh API for free while miners earn from the 250,000 reward pool.
+* **Free Open AI API + Compute/Render Rental:** Developers use the base AI/Tensor/CPU/3D-Render mesh for free (`$0`), while annual emission halvings and future paid enterprise CPU/GPU/3D-Render rental batches keep worker nodes sustainable long-term without inflationary token printing.
 
 ---
 

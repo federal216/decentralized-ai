@@ -50,7 +50,8 @@ curl -sSL https://federal216.github.io/decentralized-ai/scripts/worker_node.py -
 * **Solana Wallet Validation:** Every registered wallet must be a valid Ed25519 Solana address (e.g., Phantom or Solflare) — zero SOL balance or email is required to join the Testnet.
 * **Single-Use PoI Challenge:** Each epoch requires solving a server-issued nonce challenge alongside local hardware compute.
 * **IP Sybil Protection:** Max 50 distinct wallets registered per IP within 24 hours.
-* **1st-of-Month Auto-Payout (`0 0 1 * *`):** First payout unlocks on **Feb 1, 2027 at 00:00 UTC** (30-day post-launch LP protection), then on the 1st of every month Vercel Cron calculates verified proportional `$DEAI` shares against the monthly pool (`10,416 $DEAI` Year-1 rate) and executes SPL transfers automatically when the Payout Vault is funded.
+* **1st-of-Month Auto-Payout (`0 0 1 * *`) & Annual Halving:** First payout unlocks on **Feb 1, 2027 at 00:00 UTC** (30-day post-launch LP protection), then on the 1st of every month Vercel Cron calculates verified proportional `$DEAI` shares against the annual halving pool (`10,416 $DEAI/mo` Year 1 → `5,208` Year 2 → `2,604` Year 3 → `1,302` Year 4) and executes SPL transfers automatically when the Payout Vault is funded.
+* **4 Active Compute Modes:** Live mesh supports Ollama AI Prompts, Distributed Tensor Matrix jobs, CPU Compute Rental batches, and 3D Raytraced Render frames (plus Direct P2P / Vercel / Cloudflare Edge / Standalone `server.js` failover).
 
 ---
 
@@ -70,7 +71,7 @@ curl -sSL https://federal216.github.io/decentralized-ai/scripts/worker_node.py -
 ## 📊 Planned Mainnet Tokenomics (1,000,000 $DEAI)
 
 * **50% (500,000 $DEAI) — Founder Reserve:** Planned 1-Year Hard Cliff + 10% linear annual unlock over 10 years.
-* **25% (250,000 $DEAI) — GPU Mining Yield Pool:** Distributed to worker nodes over 36 months via Proof-of-Inference (PoI).
+* **25% (250,000 $DEAI) — GPU / CPU Mining & 3D Render Pool:** Annual PoI halving schedule (`10,416/mo` Year 1 → `5,208` Year 2 → `2,604` Year 3) distributed from Feb 1, 2027.
 * **15% (150,000 $DEAI) — Initial DEX Liquidity:** Paired with SOL at future Mainnet TGE.
 * **10% (100,000 $DEAI) — Ecosystem & CEX Listings:** 24-month linear vesting for audits and exchange reserves.
 

@@ -1,7 +1,7 @@
 const {
   TOKEN_MINT,
   SOLANA_DEVNET_RPC,
-  MONTHLY_POOL_BUDGET,
+  MINING_POOL_TOTAL,
   FIRST_PAYOUT_UTC,
   setCors,
   setEdgeCache,
@@ -10,6 +10,7 @@ const {
   listAllMiners,
   listPayoutBatches,
   calculatePayoutPlan,
+  getHalvingScheduleInfo,
   getNextFirstOfMonthIso
 } = require('./_lib/store');
 const { buildVaultDepositPartialTx } = require('./_lib/solana-spl');
@@ -123,18 +124,25 @@ module.exports = async (req, res) => {
       }))
       .filter((x) => isValidSolanaWallet(x.miner.wallet) && x.unpaid_points > 0);
 
+    const nextPayoutIso = getNextFirstOfMonthIso();
+    const halving = getHalvingScheduleInfo(nextPayoutIso);
+    const activePoolBudget = halving.monthly_budget;
     const effectivePool = vaultBal.deai && vaultBal.deai > 0
-      ? Math.min(MONTHLY_POOL_BUDGET, vaultBal.deai)
-      : MONTHLY_POOL_BUDGET;
+      ? Math.min(activePoolBudget, vaultBal.deai)
+      : activePoolBudget;
     const preview = calculatePayoutPlan(verifiedUnpaid, effectivePool);
 
     return res.status(200).json({
       schedule: '0 0 1 * *',
-      schedule_human: '1st of every month at 00:00 UTC (first payout Feb 1, 2027)',
+      schedule_human: '1st of every month at 00:00 UTC (first payout Feb 1, 2027 • Annual Halving)',
       first_payout_utc: FIRST_PAYOUT_UTC,
-      next_payout_utc: getNextFirstOfMonthIso(),
+      next_payout_utc: nextPayoutIso,
       token_mint: TOKEN_MINT,
-      monthly_pool_budget: MONTHLY_POOL_BUDGET,
+      halving_year: halving.halving_year,
+      monthly_pool_budget: activePoolBudget,
+      mining_pool_total: MINING_POOL_TOTAL,
+      next_halving_utc: halving.next_halving_utc,
+      halving_schedule: halving.schedule_preview,
       vault_configured: Boolean(process.env.DEAI_PAYOUT_SECRET_KEY),
       vault_pubkey: vaultPubkey,
       vault_sol_balance: vaultBal.sol,

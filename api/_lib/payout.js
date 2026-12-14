@@ -1,14 +1,16 @@
 const {
   TOKEN_MINT,
   SOLANA_DEVNET_RPC,
-  MONTHLY_POOL_BUDGET,
+  MINING_POOL_TOTAL,
   FIRST_PAYOUT_UTC,
   isValidSolanaWallet,
   getJsonBlob,
   putJsonBlob,
   listAllMiners,
+  listPayoutBatches,
   saveMinerRecord,
   calculatePayoutPlan,
+  getHalvingScheduleInfo,
   rpcCall
 } = require('./store');
 const {
@@ -110,9 +112,20 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
     }
   }
 
-  const miners = await listAllMiners();
+  const [miners, batches] = await Promise.all([
+    listAllMiners(),
+    listPayoutBatches()
+  ]);
   const eligible = await resolveVerifiedEligibleMiners(miners);
-  const configuredPool = Number(poolOverride || MONTHLY_POOL_BUDGET);
+  const halving = getHalvingScheduleInfo(new Date(`${periodKey}T00:00:00.000Z`));
+  const alreadyEmittedDeai = Number(
+    batches
+      .filter((b) => b && (b.status === 'EXECUTED' || b.status === 'PARTIAL_RESUMABLE'))
+      .reduce((acc, b) => acc + Number(b.total_deai_allocated || 0), 0)
+      .toFixed(4)
+  );
+  const remainingMiningPool = Math.max(0, Number((MINING_POOL_TOTAL - alreadyEmittedDeai).toFixed(4)));
+  const configuredPool = Math.min(Number(poolOverride || halving.monthly_budget), remainingMiningPool);
 
   const payoutRpc = process.env.SOLANA_PAYOUT_RPC || SOLANA_DEVNET_RPC;
   const payoutMintAddr = process.env.DEAI_PAYOUT_MINT || TOKEN_MINT;
@@ -155,7 +168,9 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
       dry_run: dryRun,
       mint: payoutMintAddr,
       rpc: payoutRpc,
+      halving_year: halving.halving_year,
       pool_budget: configuredPool,
+      remaining_mining_pool: remainingMiningPool,
       vault_pubkey: vaultPubkey,
       vault_sol_balance: vaultSol,
       vault_deai_balance: vaultDeaiBalance,
@@ -192,7 +207,9 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
       reason: canExecuteOnChain ? null : reason,
       mint: payoutMintAddr,
       rpc: payoutRpc,
+      halving_year: halving.halving_year,
       pool_budget: configuredPool,
+      remaining_mining_pool: remainingMiningPool,
       vault_pubkey: vaultPubkey,
       vault_sol_balance: vaultSol,
       vault_deai_balance: vaultDeaiBalance,
@@ -225,6 +242,7 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
         dry_run: false,
         mint: payoutMintAddr,
         rpc: payoutRpc,
+        halving_year: halving.halving_year,
         pool_budget: configuredPool,
         vault_pubkey: vaultPubkey,
         total_unpaid_points: plan.totalUnpaidPoints,
@@ -298,6 +316,7 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
     dry_run: false,
     mint: payoutMintAddr,
     rpc: payoutRpc,
+    halving_year: halving.halving_year,
     pool_budget: configuredPool,
     vault_pubkey: vaultPubkey,
     total_unpaid_points: plan.totalUnpaidPoints,

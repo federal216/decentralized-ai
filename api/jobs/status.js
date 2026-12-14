@@ -3,10 +3,11 @@ const {
   setEdgeCache,
   shortenWallet,
   isValidJobId,
+  sanitizePreviewImage,
   getJsonBlob,
   putJsonBlob,
   listJsonBlobs,
-  executeDeterministicTensorJob
+  executeCloudFallbackJob
 } = require('../_lib/store');
 
 function formatPublicJob(job) {
@@ -26,6 +27,7 @@ function formatPublicJob(job) {
     assigned_hardware: job.assigned_hardware || null,
     model: job.model || null,
     response: job.response || null,
+    preview_image: sanitizePreviewImage(job.preview_image),
     latency_ms: job.latency_ms || null,
     tflops: job.tflops || null,
     poi_hash: job.poi_hash || null,
@@ -65,10 +67,10 @@ module.exports = async (req, res) => {
       return res.status(404).json({ error: 'Job not found.' });
     }
 
-    // If an external community miner hasn't claimed a tensor_compute job within 6s, resolve via Vercel Cloud fallback
+    // If an external community miner hasn't claimed a deterministic compute/render job within 6s, resolve via Cloud fallback
     const ageMs = Date.now() - Date.parse(job.created_at || '');
-    if (job.task_type === 'tensor_compute' && job.status === 'QUEUED' && Number.isFinite(ageMs) && ageMs >= 6000) {
-      job = executeDeterministicTensorJob(job);
+    if (job.task_type !== 'llm_prompt' && job.status === 'QUEUED' && Number.isFinite(ageMs) && ageMs >= 6000) {
+      job = executeCloudFallbackJob(job);
       await putJsonBlob(`jobs/${id}.json`, job);
     }
 

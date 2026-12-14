@@ -3,6 +3,7 @@ const {
   isValidSolanaWallet,
   isValidJobId,
   sanitizeText,
+  sanitizePreviewImage,
   clampNumber,
   getJsonBlob,
   putJsonBlob,
@@ -76,6 +77,7 @@ module.exports = async (req, res) => {
     if (!rawResponse) {
       return res.status(400).json({ status: 'REJECTED', error: 'Missing execution response.' });
     }
+    const previewImage = sanitizePreviewImage(body.preview_image);
 
     const nowIso = new Date().toISOString();
     const modelUsed = sanitizeText(body.model, 80, 'Local Compute Engine');
@@ -87,6 +89,7 @@ module.exports = async (req, res) => {
       status: 'COMPLETED',
       model: modelUsed,
       response: rawResponse,
+      preview_image: previewImage,
       latency_ms: latencyMs,
       tflops,
       poi_hash: poiHash,

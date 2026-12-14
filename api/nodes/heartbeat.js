@@ -14,9 +14,9 @@ const {
   verifyPoiChallengeSolution
 } = require('../_lib/store');
 
-async function claimMatchingPendingJob(wallet, nodeId, hardware, supportsLlm) {
+async function claimMatchingPendingJob(wallet, nodeId, hardware, capabilities) {
   try {
-    return await claimNextPendingJobAtomic(wallet, nodeId, hardware, supportsLlm);
+    return await claimNextPendingJobAtomic(wallet, nodeId, hardware, capabilities);
   } catch {
     return null;
   }
@@ -100,8 +100,11 @@ module.exports = async (req, res) => {
     const hardware = sanitizeText(body.hardware, 96, existing.hardware || 'Compute Node');
     const engineMode = sanitizeText(body.engine_mode, 64, existing.engine_mode || 'Tensor Matrix Compute');
     const vramGb = Number(clampNumber(body.vram_gb, 0, 1024, existing.vram_gb || 0).toFixed(2));
+    const cpuCores = body.cpu_cores !== undefined ? Math.round(clampNumber(body.cpu_cores, 0, 1024, 0)) : Number(existing.cpu_cores || 0);
     const cuda = body.cuda !== undefined ? Boolean(body.cuda) : Boolean(existing.cuda);
     const supportsLlm = body.supports_llm !== undefined ? Boolean(body.supports_llm) : Boolean(existing.supports_llm);
+    const supportsCpuRental = body.supports_cpu_rental !== undefined ? Boolean(body.supports_cpu_rental) : Boolean(existing.supports_cpu_rental);
+    const supportsRender = body.supports_render !== undefined ? Boolean(body.supports_render) : Boolean(existing.supports_render);
     const llmModel = body.llm_model !== undefined ? sanitizeText(body.llm_model, 64, null) : (existing.llm_model || null);
     const p2pEndpoint = body.p2p_endpoint !== undefined ? sanitizeP2pEndpoint(body.p2p_endpoint) : (existing.p2p_endpoint || null);
     const nodeId = existing.node_id ||
@@ -119,8 +122,11 @@ module.exports = async (req, res) => {
       hardware,
       engine_mode: engineMode,
       vram_gb: vramGb,
+      cpu_cores: cpuCores,
       cuda,
       supports_llm: supportsLlm,
+      supports_cpu_rental: supportsCpuRental,
+      supports_render: supportsRender,
       llm_model: llmModel,
       p2p_endpoint: p2pEndpoint,
       tflops,
@@ -137,7 +143,11 @@ module.exports = async (req, res) => {
 
     const [_, pendingJob] = await Promise.all([
       saveMinerRecord(updated),
-      claimMatchingPendingJob(wallet, nodeId, hardware, supportsLlm)
+      claimMatchingPendingJob(wallet, nodeId, hardware, {
+        supports_llm: supportsLlm,
+        supports_cpu_rental: supportsCpuRental,
+        supports_render: supportsRender
+      })
     ]);
 
     return res.status(200).json({

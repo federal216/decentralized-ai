@@ -140,15 +140,16 @@ The remaining 500,000 $DEAI tokens enter circulation through strictly audited ma
 * **Initial LP tokens locked/burned** to guarantee transparent, un-ruggable trading depth.
 * **Zero Founder Pre-Sale:** The founder receives 0 liquid tokens at launch. 100% of day-one tradeable float is strictly community and LP owned.
 
-#### 2. GPU Mining & Swarm Intelligence Rewards (250,000 $DEAI / 25%)
-* Released strictly to GPU worker nodes based on a dual-metric Proof-of-Inference algorithm:
-  - **Uptime Duration (Zaman Kanıtı):** Baseline rewards for maintaining network availability, low latency, and warm model tensor residency.
-  - **Compute Workload (İş Hacmi Kanıtı):** Dynamic multiplier rewards proportional to executed inference tokens, evaluated TFLOPS, and validated mathematical activations.
-* **Epoch Halving Schedule (36 Months):**
-  - **Year 1:** 125,000 $DEAI emitted (~342.4 $DEAI / day distributed across all active nodes).
-  - **Year 2:** 62,500 $DEAI emitted (~171.2 $DEAI / day).
-  - **Year 3:** 31,250 $DEAI emitted (~85.6 $DEAI / day).
-  - **Year 4+:** Tail emissions until the 250,000 cap is reached.
+#### 2. GPU / CPU Mining, Rental & 3D Render Rewards (250,000 $DEAI / 25%)
+* Released strictly to GPU, CPU, and Render worker nodes based on a dual-metric Proof-of-Inference algorithm:
+  - **Uptime Duration (Zaman Kanıtı):** Baseline rewards for maintaining network availability, low latency, and P2P readiness.
+  - **Compute Workload (İş Hacmi Kanıtı):** Dynamic rewards across **Ollama LLM inference**, **Tensor Matrix multiplication**, **CPU Compute Rental batches**, and **3D PBR Raytraced Frame rendering**.
+* **Annual Halving Schedule (Starting Feb 1, 2027):**
+  - **Year 1:** `10,416 $DEAI / month` (`124,992 $DEAI / year`)
+  - **Year 2:** `5,208 $DEAI / month` (`62,496 $DEAI / year`)
+  - **Year 3:** `2,604 $DEAI / month` (`31,248 $DEAI / year`)
+  - **Year 4:** `1,302 $DEAI / month` (`15,624 $DEAI / year`)
+  - **Year 5+:** `651 $DEAI / month` halving annually while staying strictly beneath the 250,000 cap.
 
 #### 3. Ecosystem & Strategic Expansion (100,000 $DEAI / 10%)
 * Dedicated to hackathon rewards, independent security audits, and Tier-1 CEX listing reserves.
@@ -156,13 +157,13 @@ The remaining 500,000 $DEAI tokens enter circulation through strictly audited ma
 
 ---
 
-## 4. Free Open AI API & Fixed-Cap Scarcity (Zero Burn Needed)
+## 4. Free Open AI API & Post-Halving CPU/GPU/Render Rental (Zero Burn Needed)
 
-With only **1,000,000 $DEAI** ever existing and Mint Authority permanently revoked, the protocol does **not** need artificial token-burn taxes:
+With only **1,000,000 $DEAI** ever existing and Mint Authority permanently revoked, the protocol combines a **free public API** with **real compute & render rental revenue** as annual halvings reduce token emissions:
 
-* **100% Free Public API:** Developers can call the distributed community inference API at `$0` cost (with fair rate limits to block spam).
+* **100% Free Base API Tier (`$0`):** Developers query the distributed Ollama LLM, Tensor Matrix, CPU compute, and 3D render mesh at `$0` base cost (with fair rate limits).
 * **Zero-Tax Trading:** 0% Buy Tax, 0% Sell Tax.
-* **Optional Priority Lane:** High-throughput applications can hold `$DEAI` in their wallet for boosted queue priority without spending or burning scarce supply.
+* **Post-Halving Compute Rental & Priority Lanes:** High-throughput enterprise clients hold `$DEAI` for boosted priority queues or rent dedicated CPU/GPU/3D Render compute batches, routing real external demand directly to worker nodes.
 
 ---
 

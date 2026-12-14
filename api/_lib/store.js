@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { neon } = require('@neondatabase/serverless');
 
 const TOKEN_MINT = 'HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL';
@@ -69,7 +70,9 @@ const CHALLENGE_PREFIX = '000';
 const MAX_WALLETS_PER_IP_24H = 50;
 const IP_WINDOW_MS = 24 * 60 * 60 * 1000;
 const JOB_ID_RE = /^job_[a-f0-9]{16}$/;
+const MINING_POOL_TOTAL = 250000;
 const MONTHLY_POOL_BUDGET = Number(process.env.DEAI_MONTHLY_POOL || 10416);
+const PNG_DATA_URI_RE = /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]{16,32000}$/;
 
 const memoryJsonStore = new Map();
 let cachedMiners = null;
@@ -236,18 +239,45 @@ async function listAllMiners() {
   return rows;
 }
 
-async function claimNextPendingJobAtomic(wallet, nodeId, hardware, supportsLlm) {
+async function claimNextPendingJobAtomic(wallet, nodeId, hardware, capabilitiesOrLlm) {
+  const caps = typeof capabilitiesOrLlm === 'object' && capabilitiesOrLlm !== null
+    ? {
+        supportsLlm: Boolean(capabilitiesOrLlm.supports_llm ?? capabilitiesOrLlm.supportsLlm),
+        supportsCpuRental: Boolean(capabilitiesOrLlm.supports_cpu_rental ?? capabilitiesOrLlm.supportsCpuRental),
+        supportsRender: Boolean(capabilitiesOrLlm.supports_render ?? capabilitiesOrLlm.supportsRender)
+      }
+    : {
+        supportsLlm: Boolean(capabilitiesOrLlm),
+        supportsCpuRental: false,
+        supportsRender: false
+      };
+
+  const canHandle = (j) => {
+    if (!j) return false;
+    if (j.task_type === 'tensor_compute') return true;
+    if (j.task_type === 'llm_prompt') return caps.supportsLlm;
+    if (j.task_type === 'cpu_compute') return caps.supportsCpuRental;
+    if (j.task_type === 'render_frame') return caps.supportsRender;
+    return false;
+  };
+
+  const toClaimPayload = (job) => ({
+    job_id: job.job_id,
+    task_type: job.task_type || 'llm_prompt',
+    prompt: job.prompt,
+    matrix_size: job.matrix_size || null,
+    matrix_seed: job.matrix_seed || null,
+    cpu_work_units: job.cpu_work_units || null,
+    render_width: job.render_width || null,
+    render_height: job.render_height || null
+  });
+
   const sql = await getSql();
   const nowMs = Date.now();
   if (!sql) {
     const jobs = await listJsonBlobs('jobs/', 25);
     const candidates = jobs
-      .filter((j) =>
-        j &&
-        j.status === 'QUEUED' &&
-        nowMs <= Number(j.expires_at || 0) &&
-        (j.task_type === 'tensor_compute' || (j.task_type === 'llm_prompt' && supportsLlm))
-      )
+      .filter((j) => j && j.status === 'QUEUED' && nowMs <= Number(j.expires_at || 0) && canHandle(j))
       .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
     if (!candidates.length) return null;
     const picked = candidates[0];
@@ -261,22 +291,15 @@ async function claimNextPendingJobAtomic(wallet, nodeId, hardware, supportsLlm) 
       expires_at: nowMs + 90 * 1000
     };
     await putJsonBlob(`jobs/${picked.job_id}.json`, claimed);
-    return {
-      job_id: claimed.job_id,
-      task_type: claimed.task_type || 'llm_prompt',
-      prompt: claimed.prompt,
-      matrix_size: claimed.matrix_size || null,
-      matrix_seed: claimed.matrix_seed || null
-    };
+    return toClaimPayload(claimed);
   }
 
   const rows = await sql.query(
-    "SELECT key, data FROM deai_kv WHERE prefix = 'jobs/' AND data->>'status' = 'QUEUED' ORDER BY updated_at ASC LIMIT 5"
+    "SELECT key, data FROM deai_kv WHERE prefix = 'jobs/' AND data->>'status' = 'QUEUED' ORDER BY updated_at ASC LIMIT 8"
   );
   for (const row of rows || []) {
     const j = row && row.data;
-    if (!j || nowMs > Number(j.expires_at || 0)) continue;
-    if (!(j.task_type === 'tensor_compute' || (j.task_type === 'llm_prompt' && supportsLlm))) continue;
+    if (!j || nowMs > Number(j.expires_at || 0) || !canHandle(j)) continue;
     const processing = {
       ...j,
       status: 'PROCESSING',
@@ -291,13 +314,7 @@ async function claimNextPendingJobAtomic(wallet, nodeId, hardware, supportsLlm) 
       [row.key, JSON.stringify(processing)]
     );
     if (updatedRows && updatedRows.length) {
-      return {
-        job_id: processing.job_id,
-        task_type: processing.task_type || 'llm_prompt',
-        prompt: processing.prompt,
-        matrix_size: processing.matrix_size || null,
-        matrix_seed: processing.matrix_seed || null
-      };
+      return toClaimPayload(processing);
     }
   }
   return null;
@@ -506,6 +523,270 @@ function executeDeterministicTensorJob(job) {
   };
 }
 
+function sanitizePreviewImage(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return PNG_DATA_URI_RE.test(trimmed) ? trimmed : null;
+}
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32Bytes(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC32_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function makePngChunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const tBuf = Buffer.from(type, 'ascii');
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32Bytes(Buffer.concat([tBuf, data])), 0);
+  return Buffer.concat([len, tBuf, data, crcBuf]);
+}
+
+function encodeRgbPngBase64(width, height, rgb) {
+  const raw = Buffer.alloc(height * (1 + width * 3));
+  for (let y = 0; y < height; y++) {
+    const rowOff = y * (1 + width * 3);
+    raw[rowOff] = 0;
+    const srcOff = y * width * 3;
+    rgb.copy(raw, rowOff + 1, srcOff, srcOff + width * 3);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // RGB
+  const idat = zlib.deflateSync(raw, { level: 6 });
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const png = Buffer.concat([
+    sig,
+    makePngChunk('IHDR', ihdr),
+    makePngChunk('IDAT', idat),
+    makePngChunk('IEND', Buffer.alloc(0))
+  ]);
+  return `data:image/png;base64,${png.toString('base64')}`;
+}
+
+function executeDeterministicCpuJob(job) {
+  const workUnits = Math.round(clampNumber(job.cpu_work_units, 20000, 150000, 60000));
+  const seed = Math.round(Number(job.matrix_seed || 12345));
+  const t0 = Date.now();
+
+  const limit = Math.min(120000, Math.max(10000, Math.round(workUnits * 0.85)));
+  const isPrime = new Uint8Array(limit + 1);
+  isPrime.fill(1, 2);
+  for (let p = 2; p * p <= limit; p++) {
+    if (isPrime[p]) {
+      for (let m = p * p; m <= limit; m += p) isPrime[m] = 0;
+    }
+  }
+  let primeCount = 0;
+  let lastPrime = 2;
+  for (let i = 2; i <= limit; i++) {
+    if (isPrime[i]) {
+      primeCount += 1;
+      lastPrime = i;
+    }
+  }
+
+  let inside = 0;
+  let state = (seed >>> 0) || 1337;
+  for (let i = 0; i < workUnits; i++) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const x = state / 4294967296;
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const y = state / 4294967296;
+    if (x * x + y * y <= 1.0) inside += 1;
+  }
+  const piEst = (4 * inside) / workUnits;
+  const latencyMs = Math.max(1, Date.now() - t0);
+  const digest = crypto
+    .createHash('sha256')
+    .update(`cpu:${seed}:${workUnits}:${primeCount}:${piEst.toFixed(6)}`)
+    .digest('hex')
+    .slice(0, 16);
+  const poiHash = crypto
+    .createHash('sha256')
+    .update(`vercel-cpu|${job.job_id}|${digest}|${Date.now()}`)
+    .digest('hex')
+    .slice(0, 16);
+  const gflops = Number(((workUnits * 18) / (Math.max(1, latencyMs) * 1e6)).toFixed(4));
+
+  return {
+    ...job,
+    status: 'COMPLETED',
+    assigned_wallet: null,
+    assigned_node_id: 'CLOUD-FALLBACK',
+    assigned_hardware: 'Vercel Cloud Serverless (CPU Compute Fallback)',
+    model: 'Multi-Core CPU Sieve & Monte Carlo',
+    response: `CPU Compute Rental Batch (${workUnits.toLocaleString('en-US')} iters, Seed #${seed}) | Primes<=${limit}=${primeCount} (max ${lastPrime}) | MonteCarloPi=${piEst.toFixed(6)} | Digest=0x${digest}`,
+    latency_ms: latencyMs,
+    tflops: gflops,
+    poi_hash: poiHash,
+    reward_awarded: 0,
+    completed_at: new Date().toISOString()
+  };
+}
+
+function executeDeterministicRenderJob(job) {
+  const width = Math.round(clampNumber(job.render_width, 64, 160, 96));
+  const height = Math.round(clampNumber(job.render_height, 36, 90, 54));
+  const seed = Math.round(Number(job.matrix_seed || 12345));
+  const t0 = Date.now();
+  const rgb = Buffer.alloc(width * height * 3);
+
+  const phase = (seed % 360) * (Math.PI / 180);
+  const s1x = Math.sin(phase) * 0.75;
+  const s1z = 2.6 + Math.cos(phase) * 0.45;
+  const s2x = -0.95 - 0.35 * Math.cos(phase);
+  const s2z = 3.2 - 0.35 * Math.sin(phase);
+  const lx = 0.577;
+  const ly = 0.677;
+  const lz = -0.458;
+
+  const traceSphere = (ox, oy, oz, dx, dy, dz, cx, cy, cz, r) => {
+    const vx = ox - cx;
+    const vy = oy - cy;
+    const vz = oz - cz;
+    const b = vx * dx + vy * dy + vz * dz;
+    const c = vx * vx + vy * vy + vz * vz - r * r;
+    const disc = b * b - c;
+    if (disc < 0) return -1;
+    const t = -b - Math.sqrt(disc);
+    return t > 0.002 ? t : -1;
+  };
+
+  let shadowHits = 0;
+  let reflections = 0;
+  let checksum = 0;
+  const aspect = width / height;
+
+  const sampleSky = (dy) => {
+    const t = Math.max(0, Math.min(1, dy * 0.5 + 0.5));
+    return [10 + 20 * (1 - t), 16 + 48 * t, 34 + 78 * t];
+  };
+
+  const traceRay = (ox, oy, oz, dx, dy, dz, depth) => {
+    const t1 = traceSphere(ox, oy, oz, dx, dy, dz, s1x, 0.15, s1z, 0.72);
+    const t2 = traceSphere(ox, oy, oz, dx, dy, dz, s2x, -0.1, s2z, 0.48);
+    const tp = dy < -0.001 ? (-0.62 - oy) / dy : -1;
+
+    let bestT = Infinity;
+    let hit = 0;
+    if (t1 > 0 && t1 < bestT) { bestT = t1; hit = 1; }
+    if (t2 > 0 && t2 < bestT) { bestT = t2; hit = 2; }
+    if (tp > 0 && tp < bestT) { bestT = tp; hit = 3; }
+    if (hit === 0) return sampleSky(dy);
+
+    const hx = ox + dx * bestT;
+    const hy = oy + dy * bestT;
+    const hz = oz + dz * bestT;
+    let nx = 0, ny = 1, nz = 0;
+    let albedo = [200, 210, 220];
+    let refl = 0.2;
+
+    if (hit === 1) {
+      nx = (hx - s1x) / 0.72;
+      ny = (hy - 0.15) / 0.72;
+      nz = (hz - s1z) / 0.72;
+      albedo = [24, 218, 162];
+      refl = 0.52;
+    } else if (hit === 2) {
+      nx = (hx - s2x) / 0.48;
+      ny = (hy + 0.1) / 0.48;
+      nz = (hz - s2z) / 0.48;
+      albedo = [56, 189, 248];
+      refl = 0.42;
+    } else {
+      const checker = (Math.floor(hx * 1.8) + Math.floor(hz * 1.8)) & 1;
+      albedo = checker ? [32, 42, 58] : [18, 22, 32];
+      refl = 0.16;
+    }
+
+    const inShadow = traceSphere(hx + nx * 0.003, hy + ny * 0.003, hz + nz * 0.003, lx, ly, lz, s1x, 0.15, s1z, 0.72) > 0
+      || traceSphere(hx + nx * 0.003, hy + ny * 0.003, hz + nz * 0.003, lx, ly, lz, s2x, -0.1, s2z, 0.48) > 0;
+    if (inShadow) shadowHits += 1;
+
+    const diff = inShadow ? 0.18 : (0.2 + 0.9 * Math.max(0, nx * lx + ny * ly + nz * lz));
+    const rdx = dx - 2 * (dx * nx + dy * ny + dz * nz) * nx;
+    const rdy = dy - 2 * (dx * nx + dy * ny + dz * nz) * ny;
+    const rdz = dz - 2 * (dx * nx + dy * ny + dz * nz) * dz;
+    const spec = inShadow ? 0 : Math.pow(Math.max(0, rdx * lx + rdy * ly + rdz * lz), 24) * 190;
+
+    let col = [albedo[0] * diff + spec, albedo[1] * diff + spec, albedo[2] * diff + spec];
+    if (depth < 1) {
+      reflections += 1;
+      const rc = traceRay(hx + nx * 0.003, hy + ny * 0.003, hz + nz * 0.003, rdx, rdy, rdz, depth + 1);
+      col = [col[0] * (1 - refl) + rc[0] * refl, col[1] * (1 - refl) + rc[1] * refl, col[2] * (1 - refl) + rc[2] * refl];
+    }
+    return col;
+  };
+
+  for (let y = 0; y < height; y++) {
+    const ny = 1 - 2 * ((y + 0.5) / height);
+    for (let x = 0; x < width; x++) {
+      const nx = (2 * ((x + 0.5) / width) - 1) * aspect;
+      const len = Math.hypot(nx, ny * 0.9, 1.55);
+      const c = traceRay(0, 0.18, -0.2, nx / len, (ny * 0.9 - 0.08) / len, 1.55 / len, 0);
+      const r = Math.max(0, Math.min(255, Math.round(c[0])));
+      const g = Math.max(0, Math.min(255, Math.round(c[1])));
+      const b = Math.max(0, Math.min(255, Math.round(c[2])));
+      const p = (y * width + x) * 3;
+      rgb[p] = r;
+      rgb[p + 1] = g;
+      rgb[p + 2] = b;
+      checksum = (checksum + ((r * 3 + g * 5 + b * 7) ^ p)) >>> 0;
+    }
+  }
+
+  const latencyMs = Math.max(1, Date.now() - t0);
+  const raysTraced = width * height + reflections + shadowHits;
+  const previewImage = encodeRgbPngBase64(width, height, rgb);
+  const digest = crypto
+    .createHash('sha256')
+    .update(`render:${seed}:${width}x${height}:${raysTraced}:${checksum}`)
+    .digest('hex')
+    .slice(0, 16);
+  const poiHash = crypto
+    .createHash('sha256')
+    .update(`vercel-render|${job.job_id}|${digest}|${Date.now()}`)
+    .digest('hex')
+    .slice(0, 16);
+
+  return {
+    ...job,
+    status: 'COMPLETED',
+    assigned_wallet: null,
+    assigned_node_id: 'CLOUD-FALLBACK',
+    assigned_hardware: 'Vercel Cloud Serverless (3D Raytrace Fallback)',
+    model: `3D PBR Raytracer (${width}x${height})`,
+    response: `Rendered ${width}x${height} 3D Reflective Scene (Seed #${seed}) | Rays=${raysTraced.toLocaleString('en-US')} | Reflections=${reflections} | ShadowHits=${shadowHits} | Digest=0x${digest}`,
+    preview_image: previewImage,
+    latency_ms: latencyMs,
+    tflops: Number(((raysTraced * 64) / (Math.max(1, latencyMs) * 1e6)).toFixed(4)),
+    poi_hash: poiHash,
+    reward_awarded: 0,
+    completed_at: new Date().toISOString()
+  };
+}
+
+function executeCloudFallbackJob(job) {
+  if (job.task_type === 'cpu_compute') return executeDeterministicCpuJob(job);
+  if (job.task_type === 'render_frame') return executeDeterministicRenderJob(job);
+  return executeDeterministicTensorJob(job);
+}
+
 function createPoiChallenge() {
   const now = Date.now();
   return {
@@ -593,6 +874,49 @@ async function fetchSolanaDevnetInfo() {
 
 const FIRST_PAYOUT_UTC = (process.env.DEAI_FIRST_PAYOUT_UTC || '2027-02-01T00:00:00.000Z').trim();
 
+function getHalvingScheduleInfo(targetDateInput = new Date(), baseMonthlyPool = MONTHLY_POOL_BUDGET, firstPayoutIso = FIRST_PAYOUT_UTC) {
+  const base = Math.max(1, Number(baseMonthlyPool || 10416));
+  const firstMs = Date.parse(firstPayoutIso);
+  const firstDate = Number.isFinite(firstMs) ? new Date(firstMs) : new Date('2027-02-01T00:00:00.000Z');
+  const parsedTarget = targetDateInput instanceof Date
+    ? targetDateInput
+    : new Date(targetDateInput || Date.now());
+  const target = Number.isFinite(parsedTarget.getTime()) ? parsedTarget : new Date();
+
+  const monthsSinceStart =
+    (target.getUTCFullYear() - firstDate.getUTCFullYear()) * 12 +
+    (target.getUTCMonth() - firstDate.getUTCMonth());
+  const yearIndex = monthsSinceStart > 0 ? Math.floor(monthsSinceStart / 12) : 0;
+  const halvingYear = yearIndex + 1;
+  const divisor = Math.pow(2, Math.min(yearIndex, 10));
+  const monthlyBudget = Number((base / divisor).toFixed(4));
+  const nextHalvingDate = new Date(Date.UTC(
+    firstDate.getUTCFullYear() + halvingYear,
+    firstDate.getUTCMonth(),
+    1, 0, 0, 0
+  ));
+
+  const schedulePreview = Array.from({ length: 5 }, (_, i) => {
+    const yrMonthly = Number((base / Math.pow(2, i)).toFixed(4));
+    return {
+      year: i + 1,
+      monthly_deai: yrMonthly,
+      annual_deai: Number((yrMonthly * 12).toFixed(2)),
+      starts_utc: new Date(Date.UTC(firstDate.getUTCFullYear() + i, firstDate.getUTCMonth(), 1, 0, 0, 0)).toISOString()
+    };
+  });
+
+  return {
+    halving_year: halvingYear,
+    year_index: yearIndex,
+    monthly_budget: monthlyBudget,
+    annual_budget: Number((monthlyBudget * 12).toFixed(2)),
+    next_halving_utc: nextHalvingDate.toISOString(),
+    mining_pool_total: MINING_POOL_TOTAL,
+    schedule_preview: schedulePreview
+  };
+}
+
 function getNextFirstOfMonthIso(fromDate = new Date()) {
   const y = fromDate.getUTCFullYear();
   const m = fromDate.getUTCMonth();
@@ -612,6 +936,7 @@ module.exports = {
   HEARTBEAT_COOLDOWN_MS,
   MAX_REWARD_PER_HEARTBEAT,
   WALLET_VERIFY_TTL_MS,
+  MINING_POOL_TOTAL,
   MONTHLY_POOL_BUDGET,
   FIRST_PAYOUT_UTC,
   getPersistenceMode,
@@ -638,10 +963,15 @@ module.exports = {
   checkAndRecordIpWallet,
   checkIpActionLimit,
   isValidJobId,
+  sanitizePreviewImage,
   executeDeterministicTensorJob,
+  executeDeterministicCpuJob,
+  executeDeterministicRenderJob,
+  executeCloudFallbackJob,
   createPoiChallenge,
   verifyPoiChallengeSolution,
   calculatePayoutPlan,
   fetchSolanaDevnetInfo,
+  getHalvingScheduleInfo,
   getNextFirstOfMonthIso
 };

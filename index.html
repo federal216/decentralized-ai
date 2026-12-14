@@ -208,7 +208,7 @@
         </div>
         <h2 class="text-3xl font-black text-white">Live Mesh Inference &amp; Compute</h2>
         <p class="text-xs text-zinc-400 mt-1">
-          Submit a real prompt (fulfilled by online Ollama nodes) or a distributed Tensor Matrix task (fulfilled by <strong>any old PC/CPU or GPU</strong>). Miners earn <strong class="text-emerald-400">+0.0250</strong> PoI points per fulfilled task.
+          Submit a real prompt (Ollama nodes), distributed Tensor Matrix, <strong>CPU Compute Rental</strong> batch, or <strong>3D Raytraced Render</strong> frame. Miners earn <strong class="text-emerald-400">+0.0250</strong> PoI points per fulfilled task.
         </p>
       </div>
       <div class="flex items-center gap-2 text-xs font-mono shrink-0">
@@ -227,7 +227,13 @@
           AI Prompt (Ollama LLM)
         </button>
         <button type="button" id="tab-tensor" onclick="setJobMode('tensor_compute')" class="px-4 py-2 rounded-xl bg-zinc-900 text-zinc-300 hover:text-white border border-white/10 font-bold text-xs transition-all">
-          Distributed Tensor Job (Any Old CPU / GPU)
+          Tensor Matrix (GPU / CPU)
+        </button>
+        <button type="button" id="tab-cpu" onclick="setJobMode('cpu_compute')" class="px-4 py-2 rounded-xl bg-zinc-900 text-zinc-300 hover:text-white border border-white/10 font-bold text-xs transition-all">
+          CPU Compute Rental
+        </button>
+        <button type="button" id="tab-render" onclick="setJobMode('render_frame')" class="px-4 py-2 rounded-xl bg-zinc-900 text-zinc-300 hover:text-white border border-white/10 font-bold text-xs transition-all">
+          3D Raytrace Render
         </button>
       </div>
 
@@ -251,6 +257,25 @@
         <span class="text-zinc-500">Runs real deterministic FP32 multiplication + SHA-256 verification on any online worker.</span>
       </div>
 
+      <div id="job-cpu-controls" class="hidden flex flex-wrap items-center gap-3 text-xs font-mono text-zinc-300">
+        <span>CPU Rental Batch:</span>
+        <select id="mesh-cpu-units" class="px-3 py-2 rounded-xl bg-black/70 border border-white/10 text-white focus:outline-none">
+          <option value="40000">40,000 iters (Quick CPU Lease)</option>
+          <option value="60000" selected>60,000 iters (Standard Multi-Core Batch)</option>
+          <option value="120000">120,000 iters (Heavy CPU Compute)</option>
+        </select>
+        <span class="text-zinc-500">Executes deterministic Prime Sieve + Monte Carlo Pi on CPU rental workers (or Cloud fallback).</span>
+      </div>
+
+      <div id="job-render-controls" class="hidden flex flex-wrap items-center gap-3 text-xs font-mono text-zinc-300">
+        <span>3D Frame Resolution:</span>
+        <select id="mesh-render-res" class="px-3 py-2 rounded-xl bg-black/70 border border-white/10 text-white focus:outline-none">
+          <option value="96x54" selected>96x54 PBR Raytrace (Fast PNG Frame)</option>
+          <option value="128x72">128x72 PBR Raytrace (HD Reflection Frame)</option>
+        </select>
+        <span class="text-zinc-500">Renders reflective 3D spheres + shadow rays on worker GPU/CPU and returns a verifiable PNG frame.</span>
+      </div>
+
       <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
         <span id="job-status-line" class="text-xs font-mono text-zinc-400">Ready — Tensor jobs auto-execute in cloud if no external node is online; AI Prompts dispatch to connected Ollama miners.</span>
         <button type="button" id="dispatch-job-btn" onclick="submitMeshJob()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 hover:opacity-95 text-black font-black text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-2 transition-all">
@@ -268,6 +293,10 @@
           <span>PoI: <strong id="res-poi" class="text-amber-400">--</strong></span>
         </div>
         <pre id="res-output" class="whitespace-pre-wrap text-zinc-200 font-sans text-sm leading-relaxed"></pre>
+        <div id="res-render-wrap" class="hidden pt-2">
+          <div class="text-[11px] font-mono text-cyan-400 mb-1.5">Rendered 3D Frame Output (Verified PNG):</div>
+          <img id="res-render-img" alt="Rendered 3D Raytraced Output" class="rounded-xl border border-cyan-500/30 w-64 sm:w-80 shadow-lg bg-zinc-950" />
+        </div>
       </div>
 
       <div class="pt-3 border-t border-white/5">
@@ -404,7 +433,7 @@
         </span>
       </div>
       <div class="flex flex-wrap items-center gap-4 text-[11px] text-zinc-400">
-        <span>Monthly Pool: <strong id="payout-pool" class="text-white">10,416 $DEAI</strong></span>
+        <span>Monthly Pool: <strong id="payout-pool" class="text-white">10,416 $DEAI (Yr 1 Halving)</strong></span>
         <span>Verified Eligible: <strong id="payout-eligible" class="text-emerald-400">--</strong></span>
         <span>Unpaid Pts: <strong id="payout-unpaid" class="text-cyan-400">--</strong></span>
       </div>
@@ -537,8 +566,8 @@
           <i data-lucide="pickaxe" class="w-5 h-5"></i>
         </div>
         <div class="text-xl font-black text-emerald-400 font-mono">250,000 (25%)</div>
-        <div class="text-[11px] text-zinc-400 mt-0.5 font-semibold">GPU Mining Pool</div>
-        <p class="text-[10px] text-zinc-500 mt-2">Devnet Vault Funded &bull; 1st Payout Feb 1, 2027.</p>
+        <div class="text-[11px] text-zinc-400 mt-0.5 font-semibold">GPU / CPU Mining &amp; Render Pool</div>
+        <p class="text-[10px] text-zinc-500 mt-2">Annual Halving (Yr 1: 10,416 &rarr; Yr 2: 5,208/mo) &bull; Feb 1, 2027.</p>
       </div>
 
       <div class="p-5 rounded-2xl bg-[#0D111A] border border-cyan-500/20 text-center">
@@ -784,7 +813,8 @@
             document.getElementById('payout-next-date').innerText = p.next_payout_utc.slice(0, 10) + ' 00:00 UTC';
           }
           if (p.monthly_pool_budget != null) {
-            document.getElementById('payout-pool').innerText = `${Number(p.monthly_pool_budget).toLocaleString()} $DEAI`;
+            const yrTag = p.halving_year ? ` (Yr ${p.halving_year} Halving)` : '';
+            document.getElementById('payout-pool').innerText = `${Number(p.monthly_pool_budget).toLocaleString()} $DEAI${yrTag}`;
           }
           document.getElementById('payout-eligible').innerText = (p.eligible_verified_miners ?? 0).toLocaleString();
           document.getElementById('payout-unpaid').innerText = Number(p.total_unpaid_points || 0).toFixed(4);
@@ -832,22 +862,22 @@
     let currentJobMode = 'llm_prompt';
     let jobPollTimer = null;
 
+    const JOB_MODE_META = {
+      llm_prompt: { tab: 'tab-llm', box: 'job-llm-controls', activeClass: 'px-4 py-2 rounded-xl bg-cyan-500 text-black font-extrabold text-xs transition-all' },
+      tensor_compute: { tab: 'tab-tensor', box: 'job-tensor-controls', activeClass: 'px-4 py-2 rounded-xl bg-emerald-500 text-black font-extrabold text-xs transition-all' },
+      cpu_compute: { tab: 'tab-cpu', box: 'job-cpu-controls', activeClass: 'px-4 py-2 rounded-xl bg-amber-400 text-black font-extrabold text-xs transition-all' },
+      render_frame: { tab: 'tab-render', box: 'job-render-controls', activeClass: 'px-4 py-2 rounded-xl bg-violet-400 text-black font-extrabold text-xs transition-all' }
+    };
+
     function setJobMode(mode) {
-      currentJobMode = mode === 'tensor_compute' ? 'tensor_compute' : 'llm_prompt';
-      const tabLlm = document.getElementById('tab-llm');
-      const tabTensor = document.getElementById('tab-tensor');
-      const llmBox = document.getElementById('job-llm-controls');
-      const tensorBox = document.getElementById('job-tensor-controls');
-      if (currentJobMode === 'llm_prompt') {
-        tabLlm.className = 'px-4 py-2 rounded-xl bg-cyan-500 text-black font-extrabold text-xs transition-all';
-        tabTensor.className = 'px-4 py-2 rounded-xl bg-zinc-900 text-zinc-300 hover:text-white border border-white/10 font-bold text-xs transition-all';
-        llmBox.classList.remove('hidden');
-        tensorBox.classList.add('hidden');
-      } else {
-        tabTensor.className = 'px-4 py-2 rounded-xl bg-emerald-500 text-black font-extrabold text-xs transition-all';
-        tabLlm.className = 'px-4 py-2 rounded-xl bg-zinc-900 text-zinc-300 hover:text-white border border-white/10 font-bold text-xs transition-all';
-        tensorBox.classList.remove('hidden');
-        llmBox.classList.add('hidden');
+      currentJobMode = JOB_MODE_META[mode] ? mode : 'llm_prompt';
+      const idleClass = 'px-4 py-2 rounded-xl bg-zinc-900 text-zinc-300 hover:text-white border border-white/10 font-bold text-xs transition-all';
+      for (const [k, cfg] of Object.entries(JOB_MODE_META)) {
+        const tabEl = document.getElementById(cfg.tab);
+        const boxEl = document.getElementById(cfg.box);
+        const isActive = k === currentJobMode;
+        if (tabEl) tabEl.className = isActive ? cfg.activeClass : idleClass;
+        if (boxEl) boxEl.classList.toggle('hidden', !isActive);
       }
     }
 
@@ -881,13 +911,28 @@
       document.getElementById('res-latency').innerText = `${opts.latencyMs} ms`;
       document.getElementById('res-poi').innerText = opts.poiHash || '--';
       document.getElementById('res-output').innerText = opts.response || '';
+      const renderWrap = document.getElementById('res-render-wrap');
+      const renderImg = document.getElementById('res-render-img');
+      if (renderWrap && renderImg) {
+        if (typeof opts.previewImage === 'string' && opts.previewImage.startsWith('data:image/png;base64,')) {
+          renderImg.src = opts.previewImage;
+          renderWrap.classList.remove('hidden');
+        } else {
+          renderImg.removeAttribute('src');
+          renderWrap.classList.add('hidden');
+        }
+      }
       resultBox.classList.remove('hidden');
     }
 
     async function tryDirectP2pMiner(payload, statusEl) {
-      const p2pNodes = (latestLeaders || []).filter((m) =>
-        m && m.online && m.p2p_endpoint && (payload.task_type === 'tensor_compute' || m.supports_llm)
-      );
+      const p2pNodes = (latestLeaders || []).filter((m) => {
+        if (!m || !m.online || !m.p2p_endpoint) return false;
+        if (payload.task_type === 'tensor_compute') return true;
+        if (payload.task_type === 'cpu_compute') return Boolean(m.supports_cpu_rental);
+        if (payload.task_type === 'render_frame') return Boolean(m.supports_render);
+        return Boolean(m.supports_llm);
+      });
       if (!p2pNodes.length) return null;
 
       for (const node of p2pNodes.slice(0, 2)) {
@@ -926,8 +971,18 @@
         }
         payload.prompt = prompt;
       } else {
-        payload.matrix_size = Number(document.getElementById('mesh-matrix-size').value || 48);
-        payload.matrix_seed = Math.floor(1000 + Math.random() * 900000);
+        const randArr = new Uint32Array(1);
+        crypto.getRandomValues(randArr);
+        payload.matrix_seed = 1000 + (randArr[0] % 990000);
+        if (currentJobMode === 'tensor_compute') {
+          payload.matrix_size = Number(document.getElementById('mesh-matrix-size').value || 48);
+        } else if (currentJobMode === 'cpu_compute') {
+          payload.cpu_work_units = Number(document.getElementById('mesh-cpu-units').value || 60000);
+        } else if (currentJobMode === 'render_frame') {
+          const [rw, rh] = (document.getElementById('mesh-render-res').value || '96x54').split('x').map(Number);
+          payload.render_width = rw || 96;
+          payload.render_height = rh || 54;
+        }
       }
 
       if (jobPollTimer) { clearInterval(jobPollTimer); jobPollTimer = null; }
@@ -948,7 +1003,8 @@
           model: `${p2pHit.out.model || currentJobMode} [P2P Direct]`,
           latencyMs: Number(p2pHit.out.latency_ms || 0),
           poiHash: p2pHit.out.poi_hash || '--',
-          response: p2pHit.out.response
+          response: p2pHit.out.response,
+          previewImage: p2pHit.out.preview_image || null
         });
         return;
       }
@@ -969,7 +1025,13 @@
         }
 
         const jobId = data.job_id;
-        const neededCount = currentJobMode === 'llm_prompt' ? data.online_llm_nodes : data.online_nodes;
+        const neededCount = currentJobMode === 'llm_prompt'
+          ? data.online_llm_nodes
+          : currentJobMode === 'cpu_compute'
+            ? data.online_cpu_nodes
+            : currentJobMode === 'render_frame'
+              ? data.online_render_nodes
+              : data.online_nodes;
         const backendTag = API_BASE === CLOUDFLARE_API_BASE && CLOUDFLARE_API_BASE
           ? 'Cloudflare Edge'
           : (API_BASE === ALT_API_BASE && ALT_API_BASE ? 'Alt Node Server' : 'Mesh Queue');
@@ -1006,7 +1068,8 @@
                 model: job.model || job.task_type,
                 latencyMs: job.latency_ms,
                 poiHash: job.poi_hash || '--',
-                response: job.response || ''
+                response: job.response || '',
+                previewImage: job.preview_image || null
               });
               syncLiveTelemetry();
             } else if (job.status === 'EXPIRED' || polls >= 40) {
@@ -1360,9 +1423,12 @@
           wallet,
           hardware: hw.hardware,
           vram_gb: 0,
+          cpu_cores: navigator.hardwareConcurrency || 2,
           cuda: hw.hasGpu,
           engine_mode: hw.engineMode,
-          supports_llm: false
+          supports_llm: false,
+          supports_cpu_rental: false,
+          supports_render: false
         })
       });
       const reg = await regRes.json();
@@ -1456,9 +1522,12 @@
               reward: epochReward,
               hardware: hw.hardware,
               vram_gb: 0,
+              cpu_cores: navigator.hardwareConcurrency || 2,
               cuda: hw.hasGpu,
               engine_mode: computeRes.engineMode,
               supports_llm: false,
+              supports_cpu_rental: false,
+              supports_render: false,
               challenge_nonce: nonce,
               challenge_solution: solution
             })

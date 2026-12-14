@@ -8,6 +8,9 @@ const MAX_WALLETS_PER_IP_24H = 50;
 const IP_WINDOW_MS = 24 * 60 * 60 * 1000;
 const BASE58_WALLET_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const JOB_ID_RE = /^job_[a-f0-9]{16}$/;
+const MINING_POOL_TOTAL = 250000;
+const PNG_DATA_URI_RE = /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]{16,32000}$/;
+const ALLOWED_TASK_TYPES = new Set(['llm_prompt', 'tensor_compute', 'cpu_compute', 'render_frame']);
 
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const BASE58_MAP = new Map([...BASE58_ALPHABET].map((ch, idx) => [ch, BigInt(idx)]));
@@ -184,6 +187,47 @@ async function rpcCall(rpcUrl, method, params = []) {
   }
 }
 
+function sanitizePreviewImage(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return PNG_DATA_URI_RE.test(trimmed) ? trimmed : null;
+}
+
+function getHalvingScheduleInfo(env, targetDateInput = new Date()) {
+  const base = Math.max(1, Number((env && env.DEAI_MONTHLY_POOL) || 10416));
+  const firstStr = ((env && env.DEAI_FIRST_PAYOUT_UTC) || '2027-02-01T00:00:00.000Z').trim();
+  const firstMs = Date.parse(firstStr);
+  const firstDate = Number.isFinite(firstMs) ? new Date(firstMs) : new Date('2027-02-01T00:00:00.000Z');
+  const target = targetDateInput instanceof Date ? targetDateInput : new Date(targetDateInput || Date.now());
+  const d = Number.isFinite(target.getTime()) ? target : new Date();
+  const monthsSinceStart =
+    (d.getUTCFullYear() - firstDate.getUTCFullYear()) * 12 +
+    (d.getUTCMonth() - firstDate.getUTCMonth());
+  const yearIndex = monthsSinceStart > 0 ? Math.floor(monthsSinceStart / 12) : 0;
+  const halvingYear = yearIndex + 1;
+  const divisor = Math.pow(2, Math.min(yearIndex, 10));
+  const monthlyBudget = Number((base / divisor).toFixed(4));
+  const nextHalvingDate = new Date(Date.UTC(firstDate.getUTCFullYear() + halvingYear, firstDate.getUTCMonth(), 1, 0, 0, 0));
+  const schedulePreview = Array.from({ length: 5 }, (_, i) => {
+    const yrMonthly = Number((base / Math.pow(2, i)).toFixed(4));
+    return {
+      year: i + 1,
+      monthly_deai: yrMonthly,
+      annual_deai: Number((yrMonthly * 12).toFixed(2)),
+      starts_utc: new Date(Date.UTC(firstDate.getUTCFullYear() + i, firstDate.getUTCMonth(), 1, 0, 0, 0)).toISOString()
+    };
+  });
+  return {
+    halving_year: halvingYear,
+    year_index: yearIndex,
+    monthly_budget: monthlyBudget,
+    annual_budget: Number((monthlyBudget * 12).toFixed(2)),
+    next_halving_utc: nextHalvingDate.toISOString(),
+    mining_pool_total: MINING_POOL_TOTAL,
+    schedule_preview: schedulePreview
+  };
+}
+
 function getNextFirstOfMonthIso(env) {
   const firstStr = (env.DEAI_FIRST_PAYOUT_UTC || '2027-02-01T00:00:00.000Z').trim();
   const now = new Date();
@@ -297,6 +341,267 @@ async function executeDeterministicTensorJob(job) {
   };
 }
 
+const CF_CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function cfCrc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CF_CRC32_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function cfPngChunk(type, data) {
+  const out = new Uint8Array(12 + data.length);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8);
+  dv.setUint32(8 + data.length, cfCrc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+
+async function encodeRgbPngDataUriWeb(width, height, rgb) {
+  const raw = new Uint8Array(height * (1 + width * 3));
+  for (let y = 0; y < height; y++) {
+    const rowOff = y * (1 + width * 3);
+    raw[rowOff] = 0;
+    raw.set(rgb.subarray(y * width * 3, (y + 1) * width * 3), rowOff + 1);
+  }
+  const cs = new CompressionStream('deflate');
+  const w = cs.writable.getWriter();
+  w.write(raw);
+  w.close();
+  const idat = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+  const ihdr = new Uint8Array(13);
+  const dv = new DataView(ihdr.buffer);
+  dv.setUint32(0, width);
+  dv.setUint32(4, height);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const c1 = cfPngChunk('IHDR', ihdr);
+  const c2 = cfPngChunk('IDAT', idat);
+  const c3 = cfPngChunk('IEND', new Uint8Array(0));
+  const full = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
+  let off = 0;
+  for (const part of [sig, c1, c2, c3]) { full.set(part, off); off += part.length; }
+  let bin = '';
+  for (let i = 0; i < full.length; i++) bin += String.fromCharCode(full[i]);
+  return `data:image/png;base64,${btoa(bin)}`;
+}
+
+async function executeDeterministicCpuJob(job) {
+  const workUnits = Math.round(clampNumber(job.cpu_work_units, 20000, 150000, 60000));
+  const seed = Math.round(Number(job.matrix_seed || 12345));
+  const t0 = Date.now();
+  const limit = Math.min(120000, Math.max(10000, Math.round(workUnits * 0.85)));
+  const isPrime = new Uint8Array(limit + 1);
+  isPrime.fill(1, 2);
+  for (let p = 2; p * p <= limit; p++) {
+    if (isPrime[p]) for (let m = p * p; m <= limit; m += p) isPrime[m] = 0;
+  }
+  let primeCount = 0;
+  let lastPrime = 2;
+  for (let i = 2; i <= limit; i++) {
+    if (isPrime[i]) { primeCount += 1; lastPrime = i; }
+  }
+  let inside = 0;
+  let state = (seed >>> 0) || 1337;
+  for (let i = 0; i < workUnits; i++) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const x = state / 4294967296;
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const y = state / 4294967296;
+    if (x * x + y * y <= 1.0) inside += 1;
+  }
+  const piEst = (4 * inside) / workUnits;
+  const latencyMs = Math.max(1, Date.now() - t0);
+  const digest = (await sha256Hex(`cpu:${seed}:${workUnits}:${primeCount}:${piEst.toFixed(6)}`)).slice(0, 16);
+  const poiHash = (await sha256Hex(`cf-cpu|${job.job_id}|${digest}|${Date.now()}`)).slice(0, 16);
+  return {
+    ...job,
+    status: 'COMPLETED',
+    assigned_wallet: null,
+    assigned_node_id: 'CLOUDFLARE-EDGE',
+    assigned_hardware: 'Cloudflare Worker Edge (CPU Fallback)',
+    model: 'Cloudflare Edge CPU Rental',
+    response: `CPU Compute Rental Batch (${workUnits.toLocaleString('en-US')} iters, Seed #${seed}) | Primes<=${limit}=${primeCount} (max ${lastPrime}) | MonteCarloPi=${piEst.toFixed(6)} | Digest=0x${digest}`,
+    latency_ms: latencyMs,
+    tflops: Number(((workUnits * 18) / (Math.max(1, latencyMs) * 1e6)).toFixed(4)),
+    poi_hash: poiHash,
+    reward_awarded: 0,
+    completed_at: new Date().toISOString()
+  };
+}
+
+async function executeDeterministicRenderJob(job) {
+  const width = Math.round(clampNumber(job.render_width, 64, 160, 96));
+  const height = Math.round(clampNumber(job.render_height, 36, 90, 54));
+  const seed = Math.round(Number(job.matrix_seed || 12345));
+  const t0 = Date.now();
+  const rgb = new Uint8Array(width * height * 3);
+  const phase = (seed % 360) * (Math.PI / 180);
+  const s1x = Math.sin(phase) * 0.75;
+  const s1z = 2.6 + Math.cos(phase) * 0.45;
+  const s2x = -0.95 - 0.35 * Math.cos(phase);
+  const s2z = 3.2 - 0.35 * Math.sin(phase);
+  const lx = 0.577, ly = 0.677, lz = -0.458;
+  const traceSphere = (ox, oy, oz, dx, dy, dz, cx, cy, cz, r) => {
+    const vx = ox - cx, vy = oy - cy, vz = oz - cz;
+    const b = vx * dx + vy * dy + vz * dz;
+    const disc = b * b - (vx * vx + vy * vy + vz * vz - r * r);
+    if (disc < 0) return -1;
+    const t = -b - Math.sqrt(disc);
+    return t > 0.002 ? t : -1;
+  };
+  let shadowHits = 0, reflections = 0, checksum = 0;
+  const aspect = width / height;
+  const traceRay = (ox, oy, oz, dx, dy, dz, depth) => {
+    const t1 = traceSphere(ox, oy, oz, dx, dy, dz, s1x, 0.15, s1z, 0.72);
+    const t2 = traceSphere(ox, oy, oz, dx, dy, dz, s2x, -0.1, s2z, 0.48);
+    const tp = dy < -0.001 ? (-0.62 - oy) / dy : -1;
+    let bestT = Infinity, hit = 0;
+    if (t1 > 0 && t1 < bestT) { bestT = t1; hit = 1; }
+    if (t2 > 0 && t2 < bestT) { bestT = t2; hit = 2; }
+    if (tp > 0 && tp < bestT) { bestT = tp; hit = 3; }
+    if (hit === 0) {
+      const ts = Math.max(0, Math.min(1, dy * 0.5 + 0.5));
+      return [10 + 20 * (1 - ts), 16 + 48 * ts, 34 + 78 * ts];
+    }
+    const hx = ox + dx * bestT, hy = oy + dy * bestT, hz = oz + dz * bestT;
+    let nx = 0, ny = 1, nz = 0, albedo = [32, 42, 58], refl = 0.16;
+    if (hit === 1) {
+      nx = (hx - s1x) / 0.72; ny = (hy - 0.15) / 0.72; nz = (hz - s1z) / 0.72;
+      albedo = [24, 218, 162]; refl = 0.52;
+    } else if (hit === 2) {
+      nx = (hx - s2x) / 0.48; ny = (hy + 0.1) / 0.48; nz = (hz - s2z) / 0.48;
+      albedo = [56, 189, 248]; refl = 0.42;
+    } else {
+      const chk = (Math.floor(hx * 1.8) + Math.floor(hz * 1.8)) & 1;
+      albedo = chk ? [32, 42, 58] : [18, 22, 32];
+    }
+    const inShadow = traceSphere(hx + nx * 0.003, hy + ny * 0.003, hz + nz * 0.003, lx, ly, lz, s1x, 0.15, s1z, 0.72) > 0
+      || traceSphere(hx + nx * 0.003, hy + ny * 0.003, hz + nz * 0.003, lx, ly, lz, s2x, -0.1, s2z, 0.48) > 0;
+    if (inShadow) shadowHits += 1;
+    const diff = inShadow ? 0.18 : (0.2 + 0.9 * Math.max(0, nx * lx + ny * ly + nz * lz));
+    const rdx = dx - 2 * (dx * nx + dy * ny + dz * nz) * nx;
+    const rdy = dy - 2 * (dx * nx + dy * ny + dz * nz) * ny;
+    const rdz = dz - 2 * (dx * nx + dy * ny + dz * nz) * dz;
+    const spec = inShadow ? 0 : Math.pow(Math.max(0, rdx * lx + rdy * ly + rdz * lz), 24) * 190;
+    let col = [albedo[0] * diff + spec, albedo[1] * diff + spec, albedo[2] * diff + spec];
+    if (depth < 1) {
+      reflections += 1;
+      const rc = traceRay(hx + nx * 0.003, hy + ny * 0.003, hz + nz * 0.003, rdx, rdy, rdz, depth + 1);
+      col = [col[0] * (1 - refl) + rc[0] * refl, col[1] * (1 - refl) + rc[1] * refl, col[2] * (1 - refl) + rc[2] * refl];
+    }
+    return col;
+  };
+  for (let y = 0; y < height; y++) {
+    const ny = 1 - 2 * ((y + 0.5) / height);
+    for (let x = 0; x < width; x++) {
+      const nx = (2 * ((x + 0.5) / width) - 1) * aspect;
+      const len = Math.hypot(nx, ny * 0.9, 1.55);
+      const c = traceRay(0, 0.18, -0.2, nx / len, (ny * 0.9 - 0.08) / len, 1.55 / len, 0);
+      const r = Math.max(0, Math.min(255, Math.round(c[0])));
+      const g = Math.max(0, Math.min(255, Math.round(c[1])));
+      const b = Math.max(0, Math.min(255, Math.round(c[2])));
+      const p = (y * width + x) * 3;
+      rgb[p] = r; rgb[p + 1] = g; rgb[p + 2] = b;
+      checksum = (checksum + ((r * 3 + g * 5 + b * 7) ^ p)) >>> 0;
+    }
+  }
+  const latencyMs = Math.max(1, Date.now() - t0);
+  const raysTraced = width * height + reflections + shadowHits;
+  const previewImage = await encodeRgbPngDataUriWeb(width, height, rgb);
+  const digest = (await sha256Hex(`render:${seed}:${width}x${height}:${raysTraced}:${checksum}`)).slice(0, 16);
+  const poiHash = (await sha256Hex(`cf-render|${job.job_id}|${digest}|${Date.now()}`)).slice(0, 16);
+  return {
+    ...job,
+    status: 'COMPLETED',
+    assigned_wallet: null,
+    assigned_node_id: 'CLOUDFLARE-EDGE',
+    assigned_hardware: 'Cloudflare Worker Edge (3D Raytrace Fallback)',
+    model: `Cloudflare 3D Raytracer (${width}x${height})`,
+    response: `Rendered ${width}x${height} 3D Reflective Scene (Seed #${seed}) | Rays=${raysTraced.toLocaleString('en-US')} | Reflections=${reflections} | ShadowHits=${shadowHits} | Digest=0x${digest}`,
+    preview_image: previewImage,
+    latency_ms: latencyMs,
+    tflops: Number(((raysTraced * 64) / (Math.max(1, latencyMs) * 1e6)).toFixed(4)),
+    poi_hash: poiHash,
+    reward_awarded: 0,
+    completed_at: new Date().toISOString()
+  };
+}
+
+async function executeCloudFallbackJob(job) {
+  if (job.task_type === 'cpu_compute') return executeDeterministicCpuJob(job);
+  if (job.task_type === 'render_frame') return executeDeterministicRenderJob(job);
+  return executeDeterministicTensorJob(job);
+}
+
+function formatPublicJob(job) {
+  const now = Date.now();
+  let status = job.status;
+  if ((status === 'QUEUED' || status === 'PROCESSING') && now > Number(job.expires_at || 0)) {
+    status = 'EXPIRED';
+  }
+  const isEdgeFallback = job.assigned_node_id === 'CLOUDFLARE-AI-FALLBACK'
+    || job.assigned_node_id === 'CLOUDFLARE-EDGE'
+    || job.assigned_node_id === 'CLOUD-FALLBACK';
+  return {
+    job_id: job.job_id,
+    task_type: job.task_type || 'llm_prompt',
+    prompt: job.prompt,
+    matrix_size: job.matrix_size || null,
+    status,
+    assigned_wallet_short: job.assigned_wallet
+      ? shortenWallet(job.assigned_wallet)
+      : (isEdgeFallback ? 'Cloudflare Edge' : null),
+    assigned_node_id: job.assigned_node_id || null,
+    assigned_hardware: job.assigned_hardware || null,
+    model: job.model || null,
+    response: job.response || null,
+    preview_image: sanitizePreviewImage(job.preview_image),
+    latency_ms: job.latency_ms || null,
+    tflops: job.tflops || null,
+    poi_hash: job.poi_hash || null,
+    reward_awarded: job.reward_awarded || 0,
+    created_at: job.created_at || null,
+    completed_at: job.completed_at || null
+  };
+}
+
+async function runEdgeAiFallback(env, job, prompt) {
+  if (!env || !env.AI || !prompt) return job;
+  try {
+    const t0 = Date.now();
+    const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', { prompt });
+    const reply = (aiRes && aiRes.response ? String(aiRes.response) : '').trim();
+    if (!reply) return job;
+    return {
+      ...job,
+      status: 'COMPLETED',
+      assigned_wallet: null,
+      assigned_node_id: 'CLOUDFLARE-AI-FALLBACK',
+      assigned_hardware: 'Cloudflare Workers AI Edge',
+      model: 'Cloudflare Workers AI (@cf/meta/llama-3.1-8b)',
+      response: reply.slice(0, 3000),
+      latency_ms: Math.max(1, Date.now() - t0),
+      poi_hash: (await sha256Hex(`cf-ai|${job.job_id}|${reply.slice(0, 64)}`)).slice(0, 16),
+      reward_awarded: 0,
+      completed_at: new Date().toISOString()
+    };
+  } catch {
+    return job;
+  }
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -310,6 +615,17 @@ export default {
     const poolBudget = Number(env.DEAI_MONTHLY_POOL || 10416);
 
     try {
+      if ((path === '/' || path === '/health' || path === '/api/health') && request.method === 'GET') {
+        return jsonResp({
+          ok: true,
+          service: 'decentralized-ai-edge',
+          runtime: 'cloudflare-workers',
+          token_mint: mint,
+          db_configured: Boolean((env.DATABASE_URL || '').trim()),
+          ai_bound: Boolean(env.AI),
+          timestamp: new Date().toISOString()
+        });
+      }
       if (path === '/api/telemetry' && request.method === 'GET') {
         const [miners, slot] = await Promise.all([
           listPrefix(env, 'miners/', 5000),
@@ -318,6 +634,8 @@ export default {
         const now = Date.now();
         const active = miners.filter((m) => Number.isFinite(Date.parse(m.last_seen || '')) && now - Date.parse(m.last_seen) <= ONLINE_WINDOW_MS);
         const verified = miners.filter((m) => m.wallet_verified === true);
+        const nextPayoutIso = getNextFirstOfMonthIso(env);
+        const halving = getHalvingScheduleInfo(env, nextPayoutIso);
         return jsonResp({
           protocol: 'DecentralizedAI ($DEAI)',
           status: 'CLOUDFLARE EDGE FAILOVER ACTIVE',
@@ -329,14 +647,20 @@ export default {
           devnet_supply: '1,000,000',
           active_gpu_nodes: active.length,
           llm_ready_nodes: active.filter((m) => m.supports_llm === true).length,
+          cpu_rental_nodes: active.filter((m) => m.supports_cpu_rental === true).length,
+          render_ready_nodes: active.filter((m) => m.supports_render === true).length,
           registered_miners: miners.length,
           verified_miners: verified.length,
           mesh_compute_tflops: Number(active.reduce((a, m) => a + (Number(m.tflops) || 0), 0).toFixed(2)),
           total_mined_rewards: Number(miners.reduce((a, m) => a + (Number(m.total_reward) || 0), 0).toFixed(4)),
           total_epochs: miners.reduce((a, m) => a + (Number(m.epochs) || 0), 0),
           payout_schedule: '0 0 1 * *',
-          next_payout_utc: getNextFirstOfMonthIso(env),
-          monthly_pool_budget: poolBudget,
+          next_payout_utc: nextPayoutIso,
+          halving_year: halving.halving_year,
+          monthly_pool_budget: halving.monthly_budget,
+          mining_pool_total: halving.mining_pool_total,
+          next_halving_utc: halving.next_halving_utc,
+          halving_schedule: halving.schedule_preview,
           hard_supply_cap: '1,000,000 $DEAI',
           founder_vesting: '500,000 $DEAI (Planned 1-Yr Cliff + 10%/Yr on Mainnet)',
           timestamp: new Date().toISOString()
@@ -367,7 +691,10 @@ export default {
               paid_deai: paid,
               unpaid_points: Number(Math.max(0, totalMined - paid).toFixed(4)),
               wallet_verified: Boolean(m.wallet_verified),
+              cpu_cores: Number(m.cpu_cores || 0),
               supports_llm: Boolean(m.supports_llm),
+              supports_cpu_rental: Boolean(m.supports_cpu_rental),
+              supports_render: Boolean(m.supports_render),
               llm_model: m.llm_model || null,
               p2p_endpoint: m.p2p_endpoint || null,
               jobs_completed: Number(m.jobs_completed || 0),
@@ -398,13 +725,19 @@ export default {
         const vaultDeai = toks && Array.isArray(toks.value)
           ? Number(toks.value.reduce((a, v) => a + Number(v.account?.data?.parsed?.info?.tokenAmount?.uiAmount || 0), 0).toFixed(4))
           : null;
+        const nextPayoutIso = getNextFirstOfMonthIso(env);
+        const halving = getHalvingScheduleInfo(env, nextPayoutIso);
         return jsonResp({
           schedule: '0 0 1 * *',
-          schedule_human: '1st of every month at 00:00 UTC (first payout Feb 1, 2027)',
+          schedule_human: '1st of every month at 00:00 UTC (first payout Feb 1, 2027 • Annual Halving)',
           first_payout_utc: env.DEAI_FIRST_PAYOUT_UTC || '2027-02-01T00:00:00.000Z',
-          next_payout_utc: getNextFirstOfMonthIso(env),
+          next_payout_utc: nextPayoutIso,
           token_mint: mint,
-          monthly_pool_budget: poolBudget,
+          halving_year: halving.halving_year,
+          monthly_pool_budget: halving.monthly_budget,
+          mining_pool_total: halving.mining_pool_total,
+          next_halving_utc: halving.next_halving_utc,
+          halving_schedule: halving.schedule_preview,
           vault_configured: Boolean(vaultPubkey),
           vault_pubkey: vaultPubkey,
           vault_sol_balance: vaultSol,
@@ -438,8 +771,11 @@ export default {
           hardware: sanitizeText(body.hardware, 96, 'Generic Compute Device'),
           engine_mode: sanitizeText(body.engine_mode, 64, 'Tensor Matrix Compute'),
           vram_gb: Number(clampNumber(body.vram_gb, 0, 1024, 0).toFixed(2)),
+          cpu_cores: Math.round(clampNumber(body.cpu_cores, 0, 1024, 0)) || Number((existing && existing.cpu_cores) || 0),
           cuda: Boolean(body.cuda),
           supports_llm: Boolean(body.supports_llm),
+          supports_cpu_rental: Boolean(body.supports_cpu_rental),
+          supports_render: Boolean(body.supports_render),
           llm_model: sanitizeText(body.llm_model, 64, null),
           p2p_endpoint: p2pEndpoint !== null ? p2pEndpoint : ((existing && existing.p2p_endpoint) || null),
           wallet_verified: true,
@@ -491,6 +827,9 @@ export default {
         const nextChallenge = createChallenge();
         const nowIso = new Date(nowMs).toISOString();
         const supportsLlm = body.supports_llm !== undefined ? Boolean(body.supports_llm) : Boolean(existing.supports_llm);
+        const supportsCpuRental = body.supports_cpu_rental !== undefined ? Boolean(body.supports_cpu_rental) : Boolean(existing.supports_cpu_rental);
+        const supportsRender = body.supports_render !== undefined ? Boolean(body.supports_render) : Boolean(existing.supports_render);
+        const cpuCores = body.cpu_cores !== undefined ? Math.round(clampNumber(body.cpu_cores, 0, 1024, 0)) : Number(existing.cpu_cores || 0);
         const hardware = sanitizeText(body.hardware, 96, existing.hardware || 'Compute Node');
         const nodeId = existing.node_id || ('0x' + (await sha256Hex(wallet)).slice(0, 16).toUpperCase());
         const updated = {
@@ -499,8 +838,11 @@ export default {
           hardware,
           engine_mode: sanitizeText(body.engine_mode, 64, existing.engine_mode || 'Tensor Matrix Compute'),
           tflops: Number(clampNumber(body.tflops, 0, 500, 0).toFixed(3)),
+          cpu_cores: cpuCores,
           cuda: body.cuda !== undefined ? Boolean(body.cuda) : Boolean(existing.cuda),
           supports_llm: supportsLlm,
+          supports_cpu_rental: supportsCpuRental,
+          supports_render: supportsRender,
           llm_model: body.llm_model !== undefined ? sanitizeText(body.llm_model, 64, null) : (existing.llm_model || null),
           p2p_endpoint: body.p2p_endpoint !== undefined ? sanitizeP2pEndpoint(body.p2p_endpoint) : (existing.p2p_endpoint || null),
           total_reward: Number((Number(existing.total_reward || 0) + reward).toFixed(4)),
@@ -513,15 +855,31 @@ export default {
         await putBlob(env, `miners/${wallet}.json`, updated);
 
         let pendingJob = null;
-        const rows = await neonQuery(env, "SELECT key, data FROM deai_kv WHERE prefix = 'jobs/' AND data->>'status' = 'QUEUED' ORDER BY updated_at ASC LIMIT 5");
+        const canClaimJob = (j) => {
+          if (!j) return false;
+          if (j.task_type === 'tensor_compute') return true;
+          if (j.task_type === 'llm_prompt') return supportsLlm;
+          if (j.task_type === 'cpu_compute') return supportsCpuRental;
+          if (j.task_type === 'render_frame') return supportsRender;
+          return false;
+        };
+        const rows = await neonQuery(env, "SELECT key, data FROM deai_kv WHERE prefix = 'jobs/' AND data->>'status' = 'QUEUED' ORDER BY updated_at ASC LIMIT 8");
         for (const r of rows) {
           const j = r.data;
-          if (!j || nowMs > Number(j.expires_at || 0)) continue;
-          if (!(j.task_type === 'tensor_compute' || (j.task_type === 'llm_prompt' && supportsLlm))) continue;
+          if (!j || nowMs > Number(j.expires_at || 0) || !canClaimJob(j)) continue;
           const proc = { ...j, status: 'PROCESSING', assigned_wallet: wallet, assigned_node_id: nodeId, assigned_hardware: hardware, claimed_at: nowIso, expires_at: nowMs + 90000 };
           const claimed = await neonQuery(env, "UPDATE deai_kv SET data = $2::jsonb, updated_at = NOW() WHERE key = $1 AND data->>'status' = 'QUEUED' RETURNING data", [r.key, JSON.stringify(proc)]);
           if (claimed.length) {
-            pendingJob = { job_id: proc.job_id, task_type: proc.task_type, prompt: proc.prompt, matrix_size: proc.matrix_size || null, matrix_seed: proc.matrix_seed || null };
+            pendingJob = {
+              job_id: proc.job_id,
+              task_type: proc.task_type,
+              prompt: proc.prompt,
+              matrix_size: proc.matrix_size || null,
+              matrix_seed: proc.matrix_seed || null,
+              cpu_work_units: proc.cpu_work_units || null,
+              render_width: proc.render_width || null,
+              render_height: proc.render_height || null
+            };
             break;
           }
         }
@@ -542,7 +900,7 @@ export default {
         const rate = await checkIpActionLimit(env, request, 'job_submit', 30, 3600 * 1000);
         if (!rate.allowed) return jsonResp({ success: false, code: 'JOB_RATE_LIMITED', error: 'Rate limit reached.' }, 429);
         const body = await request.json().catch(() => ({}));
-        const taskType = body.task_type === 'tensor_compute' ? 'tensor_compute' : 'llm_prompt';
+        const taskType = ALLOWED_TASK_TYPES.has(body.task_type) ? body.task_type : 'llm_prompt';
         const prompt = sanitizeText(body.prompt, 500, '');
         if (taskType === 'llm_prompt' && prompt.length < 3) return jsonResp({ success: false, error: 'Prompt too short.' }, 400);
 
@@ -550,64 +908,97 @@ export default {
         const nowMs = Date.now();
         const online = miners.filter((m) => Number.isFinite(Date.parse(m.last_seen || '')) && nowMs - Date.parse(m.last_seen) <= ONLINE_WINDOW_MS);
         const onlineLlm = online.filter((m) => m.supports_llm === true);
+        const onlineCpu = online.filter((m) => m.supports_cpu_rental === true);
+        const onlineRender = online.filter((m) => m.supports_render === true);
 
         const jobId = `job_${randomHex(8)}`;
         const matrixSize = taskType === 'tensor_compute' ? Math.round(clampNumber(body.matrix_size, 24, 96, 48)) : null;
-        const matrixSeed = taskType === 'tensor_compute' ? Math.floor(1000 + Math.random() * 990000) : null;
+        const cpuWorkUnits = taskType === 'cpu_compute' ? Math.round(clampNumber(body.cpu_work_units, 20000, 150000, 60000)) : null;
+        const renderWidth = taskType === 'render_frame' ? Math.round(clampNumber(body.render_width, 64, 160, 96)) : null;
+        const renderHeight = taskType === 'render_frame' ? Math.round(clampNumber(body.render_height, 36, 90, 54)) : null;
+        const randBuf = new Uint32Array(1);
+        crypto.getRandomValues(randBuf);
+        const matrixSeed = taskType !== 'llm_prompt'
+          ? (Number.isFinite(Number(body.matrix_seed)) ? Math.round(clampNumber(body.matrix_seed, 100, 999999, 12345)) : 1000 + (randBuf[0] % 990000))
+          : null;
+        const promptLabel = taskType === 'llm_prompt'
+          ? prompt
+          : taskType === 'cpu_compute'
+            ? `CPU Compute Rental Batch (${cpuWorkUnits.toLocaleString('en-US')} iters, Seed #${matrixSeed})`
+            : taskType === 'render_frame'
+              ? `3D PBR Raytrace Frame (${renderWidth}x${renderHeight}, Seed #${matrixSeed})`
+              : `Verify ${matrixSize}x${matrixSize} FP32 Matrix Multiply (Seed #${matrixSeed})`;
+
         let job = {
           job_id: jobId,
           task_type: taskType,
-          prompt: taskType === 'llm_prompt' ? prompt : `Verify ${matrixSize}x${matrixSize} FP32 Matrix Multiply (Seed #${matrixSeed})`,
+          prompt: promptLabel,
           matrix_size: matrixSize,
           matrix_seed: matrixSeed,
+          cpu_work_units: cpuWorkUnits,
+          render_width: renderWidth,
+          render_height: renderHeight,
           status: 'QUEUED',
           created_at: new Date(nowMs).toISOString(),
           expires_at: nowMs + 90000,
+          preview_image: null,
           reward_awarded: 0
         };
 
-        if (taskType === 'tensor_compute' && online.length === 0) {
-          job = await executeDeterministicTensorJob(job);
+        const hasMatching = taskType === 'tensor_compute'
+          ? online.length > 0
+          : taskType === 'cpu_compute'
+            ? onlineCpu.length > 0
+            : taskType === 'render_frame'
+              ? onlineRender.length > 0
+              : onlineLlm.length > 0;
+
+        if (taskType !== 'llm_prompt' && !hasMatching) {
+          job = await executeCloudFallbackJob(job);
         } else if (taskType === 'llm_prompt' && onlineLlm.length === 0 && env.AI) {
-          try {
-            const t0 = Date.now();
-            const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', { prompt });
-            const reply = (aiRes && aiRes.response ? String(aiRes.response) : '').trim();
-            if (reply) {
-              job = {
-                ...job,
-                status: 'COMPLETED',
-                assigned_node_id: 'CLOUDFLARE-AI-FALLBACK',
-                assigned_hardware: 'Cloudflare Workers AI Edge',
-                model: 'Cloudflare Workers AI (@cf/meta/llama-3.1-8b)',
-                response: reply.slice(0, 3000),
-                latency_ms: Math.max(1, Date.now() - t0),
-                poi_hash: (await sha256Hex(`cf-ai|${jobId}|${reply.slice(0, 64)}`)).slice(0, 16),
-                completed_at: new Date().toISOString()
-              };
-            }
-          } catch {}
+          job = await runEdgeAiFallback(env, job, prompt);
         }
 
         await putBlob(env, `jobs/${jobId}.json`, job);
-        return jsonResp({ success: true, job_id: jobId, task_type: taskType, status: job.status, online_nodes: online.length, online_llm_nodes: onlineLlm.length });
+        return jsonResp({
+          success: true,
+          job_id: jobId,
+          task_type: taskType,
+          status: job.status,
+          online_nodes: online.length,
+          online_llm_nodes: onlineLlm.length,
+          online_cpu_nodes: onlineCpu.length,
+          online_render_nodes: onlineRender.length,
+          expires_in_s: 90
+        });
       }
 
       if (path === '/api/jobs/status' && request.method === 'GET') {
         if (url.searchParams.get('recent') === '1') {
           const jobs = await listPrefix(env, 'jobs/', 40);
-          const completed = jobs.filter((j) => j && j.status === 'COMPLETED' && j.response).slice(0, 6);
+          const completed = jobs
+            .filter((j) => j && j.status === 'COMPLETED' && j.response)
+            .sort((a, b) => String(b.completed_at || '').localeCompare(String(a.completed_at || '')))
+            .slice(0, 6)
+            .map(formatPublicJob);
           return jsonResp({ count: completed.length, jobs: completed }, 200, 'public, s-maxage=20, stale-while-revalidate=40');
         }
         const id = (url.searchParams.get('id') || '').trim();
         if (!JOB_ID_RE.test(id)) return jsonResp({ error: 'Invalid job id.' }, 400);
         let job = await getBlob(env, `jobs/${id}.json`);
         if (!job) return jsonResp({ error: 'Job not found.' }, 404);
-        if (job.task_type === 'tensor_compute' && job.status === 'QUEUED' && Date.now() - Date.parse(job.created_at || '') >= 6000) {
-          job = await executeDeterministicTensorJob(job);
+        const ageMs = Date.now() - Date.parse(job.created_at || '');
+        if (job.task_type !== 'llm_prompt' && job.status === 'QUEUED' && Number.isFinite(ageMs) && ageMs >= 6000) {
+          job = await executeCloudFallbackJob(job);
           await putBlob(env, `jobs/${id}.json`, job);
+        } else if (job.task_type === 'llm_prompt' && job.status === 'QUEUED' && Number.isFinite(ageMs) && ageMs >= 8000 && env.AI) {
+          const updated = await runEdgeAiFallback(env, job, job.prompt);
+          if (updated.status === 'COMPLETED') {
+            job = updated;
+            await putBlob(env, `jobs/${id}.json`, job);
+          }
         }
-        return jsonResp(job);
+        return jsonResp(formatPublicJob(job));
       }
 
       if (path === '/api/jobs/complete' && request.method === 'POST') {
@@ -626,6 +1017,7 @@ export default {
           status: 'COMPLETED',
           model: sanitizeText(body.model, 80, 'Local Compute Engine'),
           response: sanitizeText(body.response, 3000, ''),
+          preview_image: sanitizePreviewImage(body.preview_image),
           latency_ms: Math.round(clampNumber(body.latency_ms, 1, 180000, 100)),
           tflops: Number(clampNumber(body.tflops, 0, 500, 0).toFixed(3)),
           poi_hash: poiHash,
