@@ -83,10 +83,9 @@ A single consumer graphics card cannot run a 671-billion parameter frontier AI m
    When client query volume is low (e.g. late night hours), the mesh shifts spare compute power into **Continuous Model Training**. Worker nodes execute reinforcement learning steps (RLHF / GRPO) on curated open synthetic datasets.
 3. **Compound Intelligence Flywheel:**
    * **More Connected GPUs** $\longrightarrow$ **Higher Collective TFLOPS**.
-   * **Higher TFLOPS** $\longrightarrow$ **Larger Model Architectures (8B $\to$ 70B $\to$ 671B MoE)**.
-   * **Smarter Model** $\longrightarrow$ **Higher API Demand from Global Developers**.
-   * **Higher API Volume** $\longrightarrow$ **More Fees & Accelerated 20% Token Burn**.
-   * **Accelerated Burn** $\longrightarrow$ **Deflationary Price Surge $\longrightarrow$ More Miners Join**.
+   * **Higher TFLOPS** $\longrightarrow$ **Larger Open-Source Model Support (8B $\to$ 70B+)**.
+   * **Smarter Open Mesh** $\longrightarrow$ **More Developers Using Our 100% Free AI API**.
+   * **More Real Traffic** $\longrightarrow$ **More GPU Miners & Stronger Community Demand**.
    The AI does not remain static; with every hour of compute provided, **$DEAI becomes mathematically smarter, faster, and more sovereign**.
 
 ---
@@ -137,8 +136,8 @@ To establish an unassailable institutional standard of trust, eliminate any poss
 The remaining 500,000 $DEAI tokens enter circulation through strictly audited mathematical constraints:
 
 #### 1. Initial Liquidity Pool (150,000 $DEAI / 15%)
-* Deposited directly into the Raydium / Pump.fun liquidity pool alongside SOL.
-* **100% of initial LP tokens are burned/locked** to guarantee permanent, un-ruggable trading depth.
+* Planned for Raydium CPMM / Meteora DLMM alongside SOL on Mainnet launch.
+* **Initial LP tokens locked/burned** to guarantee transparent, un-ruggable trading depth.
 * **Zero Founder Pre-Sale:** The founder receives 0 liquid tokens at launch. 100% of day-one tradeable float is strictly community and LP owned.
 
 #### 2. GPU Mining & Swarm Intelligence Rewards (250,000 $DEAI / 25%)
@@ -157,40 +156,29 @@ The remaining 500,000 $DEAI tokens enter circulation through strictly audited ma
 
 ---
 
-## 4. Deflationary Flywheel: The "Compute-and-Burn" Engine
+## 4. Free Open AI API & Fixed-Cap Scarcity (Zero Burn Needed)
 
-While emissions enter circulation gradually, the protocol incorporates a persistent, irreversible deflationary sink:
+With only **1,000,000 $DEAI** ever existing and Mint Authority permanently revoked, the protocol does **not** need artificial token-burn taxes:
 
-```
-[ Developer / Client pays API Fee ] ──► $100.00
-                                           │
-         ┌─────────────────────────────────┴─────────────────────────────────┐
-         ▼                                                                   ▼
-   80% ($80.00)                                                        20% ($20.00)
-Rewarded to Active GPU Node                                Market-Bought on DEX & BURNED FOREVER
-```
-
+* **100% Free Public API:** Developers can call the distributed community inference API at `$0` cost (with fair rate limits to block spam).
 * **Zero-Tax Trading:** 0% Buy Tax, 0% Sell Tax.
-* **Burn Velocity:** Every time an API call, DeepSeek query, or batch fine-tune executes on the DecentralizedAI mesh, 20% of the fee is programmatically routed to open-market buyback and sent to the Solana incinerator address (`11111111111111111111111111111111`).
-* **Net-Deflationary State:** As query volume scales, the net burn rate outpaces the daily mining emission, permanently driving circulating supply downward from the 1,000,000 ceiling.
+* **Optional Priority Lane:** High-throughput applications can hold `$DEAI` in their wallet for boosted queue priority without spending or burning scarce supply.
 
 ---
 
-## 5. Technical Implementation: The Python Node Client
+## 5. Technical Implementation: Browser WebGPU & Python Node Client
 
-Anyone in the world possessing an NVIDIA GPU (RTX 2060 through RTX 4090) or Apple Silicon chip can immediately join the worker mesh by executing the open-source client:
+Anyone possessing an **AMD Radeon, NVIDIA RTX/GTX, Intel Arc, Apple Silicon**, or standard CPU PC can mine directly in their browser (`index.html` WebGPU/CPU) or run the standalone 1-click desktop client (`start_miner.bat` / `worker_node.py`):
 
 ```bash
-git clone https://github.com/federal216/decentralized-ai.git
-cd decentralized-ai
-pip install torch websockets
-python scripts/worker_node.py
+curl -sSL https://federal216.github.io/decentralized-ai/scripts/worker_node.py -o worker_node.py
+python scripts/worker_node.py --wallet <YOUR_SOLANA_WALLET>
 ```
 
 ### Node Capabilities:
-* **Automatic CUDA Detection:** Identifies VRAM, compute capability, and tensor core count.
-* **Local Quantized Weight Execution:** Integrates directly with local Ollama, vLLM, and llama.cpp runtimes.
-* **Autonomous Vault Credit:** Accrues $DEAI mining rewards to the operator's local cryptographic keypair.
+* **Universal GPU & CPU Detection:** Supports NVIDIA CUDA, AMD ROCm / DirectML, Apple Metal MPS, WebGPU, NumPy BLAS, and pure-Python fallback.
+* **Local Quantized Weight Execution:** Integrates seamlessly with local Ollama runtimes.
+* **On-Chain Testnet Sync:** Submits cryptographic Proof-of-Inference challenges to the Neon Postgres ledger for monthly automated settlement (first payout Feb 1, 2027).
 
 ---
 
@@ -198,11 +186,11 @@ python scripts/worker_node.py
 
 | Metric | Bitcoin ($BTC) | Yearn Finance ($YFI) | DecentralizedAI ($DEAI) |
 | :--- | :--- | :--- | :--- |
-| **Max Supply** | 21,000,000 | 36,666 | **1,000,000** |
-| **Founder Locked** | ~1,100,000 (Satoshi) | 0 | **500,000 (50% Timelocked)** |
+| **Max Supply** | 21,000,000 | 36,666 | **1,000,000 (Fixed Forever)** |
+| **Founder Locked** | ~1,100,000 (Satoshi) | 0 | **500,000 (50% Plan)** |
 | **Day-1 Circulating** | ~50 BTC | ~30,000 YFI | **150,000 DEAI (15%)** |
-| **Underlying Utility** | Sovereign Store of Value | Yield Aggregator | **DePIN AI GPU Compute Engine** |
-| **Burn Mechanism** | Lost Keys Only | Buyback | **20% Protocol Burn Flywheel** |
+| **API Model** | N/A | N/A | **100% Free Community AI API** |
+| **Inflation / Burn** | Halving Inflation | Buyback | **0% Inflation (No Burn Needed)** |
 
 With only 150,000 tokens in day-one circulation, modest liquidity creates explosive upward price discovery, giving early holders and GPU miners exponential upside.
 

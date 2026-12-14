@@ -1,9 +1,9 @@
 # DecentralizedAI ($DEAI) — Technical Litepaper v2.0
 ### The Sovereign DePIN Compute Mesh for Open-Source Artificial Intelligence
-**Network:** Solana (SPL Standard) — Traded against SOL on Raydium & Pump.fun  
+**Network:** Solana (SPL Standard) — Planned Raydium CPMM / Meteora DLMM ($DEAI / SOL)  
 **Symbol:** `$DEAI`  
 **Max Supply:** 1,000,000 $DEAI (Strictly Finite, Non-Mintable)  
-**Taxes:** 0% Buy / 0% Sell | **Liquidity:** 100% Permanently Burned  
+**Taxes:** 0% Buy / 0% Sell | **API Access:** 100% Free Public AI API (`$0`)  
 
 ---
 
@@ -23,7 +23,7 @@ The missing link has been compute distribution: **DecentralizedAI ($DEAI)** link
 
 ## 2. Dual-Metric Mining: How GPU Operators Earn $DEAI
 
-Anyone with an NVIDIA RTX GPU (RTX 2060 to RTX 4090) or Apple Silicon chip runs the open-source Python node (`worker_node.py`) and earns $DEAI through two simultaneous vectors:
+Anyone with an **AMD Radeon (WebGPU / DirectML / ROCm)**, **NVIDIA RTX**, **Intel Arc**, **Apple Silicon**, or **standard CPU** runs the browser miner or open-source Python node (`worker_node.py`) and earns `$DEAI` through two simultaneous vectors:
 
 1. **Uptime Duration (Süreye Göre):** A baseline yield awarded for remaining online, maintaining low latency, and keeping model tensor weights resident in VRAM for instant client availability.
 2. **Compute Workload (İş Hacmine Göre):** Dynamic, performance-weighted rewards for executing tensor shards, matrix operations, and prompt inference batches.
@@ -44,18 +44,18 @@ Total Max Supply: 1,000,000 $DEAI (Non-mintable, Solana SPL)
 ├──────────────────────────────────────┼───────────────┼─────────┼────────────────────────────────────────────┤
 │ Founder & Protocol Vault             │ 500,000 $DEAI │ 50.0%   │ 1-Yr Absolute Cliff + 10% Annually (10 Yrs)│
 │ GPU Node Mining & Swarm AI           │ 250,000 $DEAI │ 25.0%   │ 36-Month Halving Curve (Uptime + Workload) │
-│ Initial DEX Liquidity ($DEAI / SOL)  │ 150,000 $DEAI │ 15.0%   │ 100% Deposited on Raydium & LP Burned      │
+│ Initial DEX Liquidity ($DEAI / SOL)  │ 150,000 $DEAI │ 15.0%   │ Planned Raydium / Meteora LP (Locked/Burned)│
 │ Ecosystem & Tier-1 CEX Listings      │ 100,000 $DEAI │ 10.0%   │ 24-Month Linear Milestone Timelock         │
 └──────────────────────────────────────┴───────────────┴─────────┴────────────────────────────────────────────┘
 ```
 
 * **Day-1 Circulating Supply:** Exactly **150,000 $DEAI (15%)**.
 * **Founder Dumping Protection:** The founder cannot touch a single token for 365 days, followed by a disciplined 10-year release schedule (50,000 $DEAI/year).
-* **Deflationary Flywheel:** 20% of all API inference fees are routed to buy back $DEAI from the open market and burn it permanently.
+* **Free Open AI API (No Burn Needed):** With a hard 1,000,000 non-mintable supply cap, no inflationary burn tax is needed—developers use the community mesh API for free while miners earn from the 250,000 reward pool.
 
 ---
 
 ## 4. Official Architecture & Verification
 * **Portal:** https://federal216.github.io/decentralized-ai/
 * **GitHub Repository (Open-Source Engine):** https://github.com/federal216/decentralized-ai
-* **Trading Pair:** $DEAI / SOL (Raydium, Pump.fun, Jupiter)
+* **Planned DEX Pair:** $DEAI / SOL (Raydium CPMM, Meteora DLMM, Jupiter)
