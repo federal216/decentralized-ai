@@ -1,26 +1,69 @@
 @echo off
-title DecentralizedAI ($DEAI) - Compute Worker Node
+title DecentralizedAI ($DEAI) - 1-Click GPU & CPU Miner
 color 0A
 cls
 
 echo ===============================================================================
-echo       DECENTRALIZED AI ($DEAI) - TESTNET COMPUTE WORKER LAUNCHER
-echo          Works on ANY Old PC (CPU) or GPU + Live Mesh Dispatch
+echo       DECENTRALIZED AI ($DEAI) - 1-CLICK TESTNET MINER LAUNCHER
+echo    Supports NVIDIA CUDA, AMD Radeon (DirectML/ROCm/Ollama), Apple & Any CPU
 echo ===============================================================================
 echo.
 
-:: Check Python
+:: Locate Python (python or Windows py launcher)
+set "PY_CMD="
 python --version >nul 2>&1
-if %errorlevel% neq 0 (
+if %errorlevel% equ 0 (
+    set "PY_CMD=python"
+) else (
+    py -3 --version >nul 2>&1
+    if %errorlevel% equ 0 (
+        set "PY_CMD=py -3"
+    )
+)
+
+if "%PY_CMD%"=="" (
     color 0C
-    echo [ERROR] Python is not installed or not added to PATH.
-    echo Please install Python 3.10+ from https://www.python.org/downloads/
+    echo [ERROR] Python 3.10+ was not found on this PC.
+    echo.
+    echo Quick install options:
+    echo   1. Run in PowerShell/CMD:  winget install -e --id Python.Python.3.12
+    echo   2. Or download installer:  https://www.python.org/downloads/
+    echo      ^(Check "Add python.exe to PATH" during setup, then run this file again^)
+    echo.
+    echo Tip: You can also mine right now with ZERO downloads in your browser at:
+    echo      https://federal216.github.io/decentralized-ai/#node-runner
+    echo.
     pause
-    exit /b
+    exit /b 1
+)
+
+:: Use repo worker_node.py if present; otherwise auto-download standalone next to this .bat
+set "BASE_DIR=%~dp0"
+set "SCRIPT_PATH=%BASE_DIR%scripts\worker_node.py"
+if not exist "%SCRIPT_PATH%" (
+    set "SCRIPT_PATH=%BASE_DIR%worker_node.py"
+)
+
+if not exist "%SCRIPT_PATH%" (
+    echo [*] Downloading worker_node.py from official DecentralizedAI mirror...
+    curl -fsSL "https://federal216.github.io/decentralized-ai/scripts/worker_node.py" -o "%SCRIPT_PATH%" >nul 2>&1
+    if not exist "%SCRIPT_PATH%" (
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/federal216/decentralized-ai/main/scripts/worker_node.py' -OutFile '%SCRIPT_PATH%' } catch { exit 1 }"
+    )
+)
+
+if not exist "%SCRIPT_PATH%" (
+    color 0C
+    echo [ERROR] Could not download worker_node.py. Check internet connection or visit:
+    echo         https://federal216.github.io/decentralized-ai/#node-runner
+    pause
+    exit /b 1
 )
 
 :: Prompt Wallet Address
-echo [INFO] Enter your Solana Base58 Wallet Address to record Testnet points.
+echo [INFO] Paste your Solana Base58 Wallet Address (Phantom / Solflare) to earn points.
+echo [INFO] Zero SOL balance or email required.
+echo.
 set /p WALLET="Solana Wallet (or press Enter for Devnet demo wallet): "
 
 if "%WALLET%"=="" (
@@ -33,6 +76,6 @@ echo [*] Syncing live telemetry with https://decentralized-ai-beta.vercel.app
 echo [*] Press Ctrl+C at any time to pause.
 echo.
 
-python scripts\worker_node.py --wallet %WALLET% --network devnet
+%PY_CMD% "%SCRIPT_PATH%" --wallet %WALLET% --network devnet
 
 pause

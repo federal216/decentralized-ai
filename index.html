@@ -140,18 +140,18 @@
     </h1>
 
     <p class="text-base sm:text-lg text-zinc-300 max-w-2xl mx-auto mb-10 leading-relaxed font-normal">
-      <strong>DecentralizedAI ($DEAI)</strong> is an open-source DePIN prototype on Solana Devnet. Connect <strong>any old PC, CPU laptop, Mac, or RTX GPU</strong> (zero GPU or external installs required) to run verifiable matrix &amp; local Ollama LLM compute and earn Testnet points with just your Solana Phantom wallet.
+      <strong>DecentralizedAI ($DEAI)</strong> is an open-source DePIN prototype on Solana Devnet. Mine on <strong>AMD Radeon, NVIDIA RTX/GTX, Intel Arc, Apple Silicon, or any old CPU laptop</strong> directly in your browser (zero downloads) or with our 1-click desktop launcher using just your Phantom wallet.
     </p>
 
     <!-- Quick CTA Row -->
     <div class="flex flex-wrap items-center justify-center gap-4 mb-14">
+      <a href="#node-runner" class="px-7 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm shadow-[0_0_40px_rgba(16,185,129,0.3)] hover:scale-[1.03] transition-all flex items-center gap-2">
+        <i data-lucide="cpu" class="w-5 h-5"></i>
+        <span>Start Mining (1-Click)</span>
+      </a>
       <a href="#live-mesh" class="px-7 py-4 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-black font-black text-sm shadow-[0_0_35px_rgba(6,182,212,0.3)] hover:scale-[1.03] transition-all flex items-center gap-2">
         <i data-lucide="sparkles" class="w-5 h-5"></i>
         <span>Try Live Mesh Query</span>
-      </a>
-      <a href="#node-runner" class="px-7 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm shadow-[0_0_40px_rgba(16,185,129,0.3)] hover:scale-[1.03] transition-all flex items-center gap-2">
-        <i data-lucide="download" class="w-5 h-5"></i>
-        <span>Mine on Any PC/GPU</span>
       </a>
       <a href="#leaderboard" class="px-6 py-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 border border-white/10 text-white font-bold text-sm shadow-lg hover:border-emerald-500/40 transition-all flex items-center gap-2">
         <i data-lucide="trophy" class="w-5 h-5 text-emerald-400"></i>
@@ -279,47 +279,70 @@
     </div>
   </section>
 
-  <!-- Worker Client & Browser UI Demo Section -->
+  <!-- 1-Click Browser GPU/CPU Miner & Standalone Desktop Launcher -->
   <section id="node-runner" class="max-w-5xl mx-auto px-4 py-16">
     <div class="text-center mb-8">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 font-mono text-xs font-bold mb-3 border border-cyan-500/20">
-        <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
-        <span>WORKS ON ANY OLD PC (CPU) OR GPU • ZERO PIP INSTALL REQUIRED</span>
+        <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+        <span>AMD RADEON, NVIDIA RTX, INTEL, MAC &amp; ANY CPU • ZERO INSTALL IN BROWSER</span>
       </div>
-      <h2 class="text-3xl font-black text-white">Join the Open-Source Testnet</h2>
+      <h2 class="text-3xl font-black text-white">Start Mining in 1 Click</h2>
       <p class="text-sm text-zinc-400 max-w-2xl mx-auto mt-2">
-        Run <code class="text-emerald-400">scripts/worker_node.py</code> (or <code class="text-emerald-400">start_miner.bat</code> on Windows) with any Phantom/Solana wallet — no GPU, no SOL balance, and no email required. Runs on pure Python CPU on old laptops, or automatically accelerates with CUDA/NumPy/Ollama if present, and syncs to our live Neon Postgres ledger.
+        Paste any Solana wallet below and mine <strong>right inside your browser</strong> via WebGPU (AMD, NVIDIA, Intel &amp; Apple GPUs) or CPU — zero terminal or downloads needed. Or grab our 1-click standalone Windows/Mac launcher for CUDA, DirectML, ROCm &amp; Ollama.
       </p>
     </div>
 
-    <!-- CLI Quickstart Strip -->
-    <div class="mb-6 p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs font-mono">
-      <div class="text-zinc-300">
-        <span class="text-emerald-400 font-bold">CLI Quickstart:</span>
-        <code class="ml-2 text-white">git clone https://github.com/federal216/decentralized-ai &amp;&amp; cd decentralized-ai &amp;&amp; python scripts/worker_node.py --wallet YOUR_SOLANA_WALLET</code>
+    <!-- Wallet Input & Hardware Detection Bar -->
+    <div class="mb-4 p-4 rounded-2xl bg-[#0D111A] border border-emerald-500/30 space-y-3">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <input id="miner-wallet-input" type="text" placeholder="Paste your Phantom / Solflare Solana wallet address..."
+          class="flex-1 px-4 py-3 rounded-xl bg-black border border-white/15 text-xs sm:text-sm font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-400">
+        <button id="miner-phantom-btn" type="button" onclick="connectMinerPhantom()"
+          class="px-4 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/15 text-cyan-300 font-bold text-xs shrink-0 flex items-center justify-center gap-2 transition-all">
+          <i data-lucide="wallet" class="w-4 h-4"></i>
+          <span>Connect Phantom</span>
+        </button>
       </div>
-      <a href="start_miner.bat" download class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold shrink-0 transition-all">
-        Download start_miner.bat
-      </a>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
+        <span>Detected Hardware: <strong id="miner-hw-badge" class="text-emerald-400">Probing GPU/CPU...</strong></span>
+        <span>0 SOL balance or email required &bull; Auto-payout 1st of month</span>
+      </div>
     </div>
 
-    <!-- Browser Preview Simulator Container -->
+    <!-- 1-Click Desktop Launchers Strip -->
+    <div class="mb-6 p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/20 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 text-xs font-mono">
+      <div class="text-zinc-300 break-all">
+        <span class="text-emerald-400 font-bold">Mac / Linux 1-Liner:</span>
+        <code id="curl-oneliner" class="ml-1.5 text-white">curl -sSL https://federal216.github.io/decentralized-ai/scripts/worker_node.py -o worker_node.py &amp;&amp; python3 worker_node.py</code>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button type="button" onclick="copyCurlCommand()" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-zinc-200 font-bold transition-all">
+          <span id="copy-curl-text">Copy Mac/Linux Cmd</span>
+        </button>
+        <a href="start_miner.bat" download class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold transition-all flex items-center gap-1.5">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Download Windows Miner (.bat)</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Real Browser Miner Terminal Container -->
     <div class="rounded-3xl bg-zinc-950 border border-emerald-500/30 overflow-hidden shadow-2xl relative">
       <div class="bg-zinc-900/90 border-b border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="w-3 h-3 rounded-full bg-rose-500"></span>
           <span class="w-3 h-3 rounded-full bg-amber-500"></span>
           <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
-          <span class="text-xs font-mono text-zinc-400 ml-2">browser-ui-preview — local simulation only</span>
+          <span class="text-xs font-mono text-zinc-400 ml-2">browser-compute-node — WebGPU (AMD / NVIDIA / Apple) &amp; CPU PoI</span>
         </div>
-        <span class="text-[10px] font-mono px-2.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
-          UI PREVIEW DEMO (NOT ON-CHAIN)
+        <span id="browser-mode-badge" class="text-[10px] font-mono px-2.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          REAL LIVE TESTNET SYNC READY
         </span>
       </div>
 
       <div class="p-6 font-mono text-xs space-y-2 min-h-[260px] max-h-[360px] overflow-y-auto bg-black/90" id="terminal-body">
-        <div class="text-emerald-400">[*] Browser UI Preview Ready.</div>
-        <div class="text-zinc-400">[i] Click "Preview Node UI" below for a local browser simulation, OR run scripts/worker_node.py for real hardware compute &amp; live leaderboard tracking.</div>
+        <div class="text-emerald-400">[*] Browser GPU/CPU Node Ready (WebGPU + Web Crypto Proof-of-Inference).</div>
+        <div class="text-zinc-400">[i] Paste your Solana wallet above and click "Start Real Mining" — works on AMD, NVIDIA, Intel, Mac, or any browser without downloads!</div>
         <div class="text-cyan-400">[✔] Live Telemetry API: https://decentralized-ai-beta.vercel.app/api/telemetry</div>
         <div class="text-zinc-500">--------------------------------------------------------------------------------</div>
       </div>
@@ -327,24 +350,23 @@
       <div class="p-4 bg-zinc-900/80 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-4 text-xs font-mono">
           <div>
-            <span class="text-zinc-400">PREVIEW TOTAL:</span>
-            <strong class="text-emerald-400 text-sm ml-1" id="mined-balance">0.0000 demo</strong>
+            <span class="text-zinc-400">MY EARNED PTS:</span>
+            <strong class="text-emerald-400 text-sm ml-1" id="mined-balance">0.0000 pts</strong>
           </div>
           <div>
-            <span class="text-zinc-400">MODE:</span>
+            <span class="text-zinc-400">ENGINE:</span>
             <strong class="text-cyan-400 text-sm ml-1" id="hash-speed">Idle</strong>
           </div>
         </div>
 
-        <div class="flex items-center gap-3">
-          <button id="toggle-node-btn" onclick="toggleSimulatedNode()" class="px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 font-extrabold text-xs flex items-center gap-2 transition-all">
-            <i data-lucide="play" class="w-4 h-4 text-emerald-400"></i>
-            <span id="node-btn-text">Preview Node UI</span>
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="toggle-node-btn" type="button" onclick="toggleBrowserMiner()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:opacity-95 text-black font-black text-xs flex items-center gap-2 transition-all shadow-lg shadow-emerald-500/20">
+            <i data-lucide="play" class="w-4 h-4"></i>
+            <span id="node-btn-text">Start Real Mining (0 Downloads)</span>
           </button>
-          <a href="start_miner.bat" download class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-black text-xs font-black hover:opacity-95 transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20">
-            <i data-lucide="play-circle" class="w-4 h-4"></i>
-            <span>Real Miner (.bat)</span>
-          </a>
+          <button id="demo-node-btn" type="button" onclick="toggleSimulatedNode()" class="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-xs font-semibold text-zinc-300 transition-all">
+            <span id="demo-btn-text">UI Demo Only</span>
+          </button>
           <a href="scripts/worker_node.py" download class="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-xs font-semibold text-zinc-300 transition-all flex items-center gap-1.5">
             <i data-lucide="code" class="w-4 h-4 text-cyan-400"></i>
             <span>worker_node.py</span>
@@ -440,29 +462,38 @@
           </tr>
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4 text-rose-400"></i>
+              AMD Radeon RX 5000 / 6000 / 7000 Series
+            </td>
+            <td class="py-3.5 px-4 text-zinc-400">4 - 24 GB VRAM</td>
+            <td class="py-3.5 px-4 text-cyan-400">WebGPU / DirectML / ROCm / Ollama</td>
+            <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">SUPPORTED</span></td>
+          </tr>
+          <tr class="hover:bg-white/[0.02]">
+            <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
               <i data-lucide="laptop" class="w-4 h-4 text-emerald-400"></i>
               NVIDIA RTX 3060 / 4060
             </td>
             <td class="py-3.5 px-4 text-zinc-400">6 - 12 GB VRAM</td>
-            <td class="py-3.5 px-4 text-cyan-400">CUDA / Ollama 7B-8B</td>
+            <td class="py-3.5 px-4 text-cyan-400">CUDA / WebGPU / Ollama 7B-8B</td>
             <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">VERIFIED</span></td>
           </tr>
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
               <i data-lucide="monitor" class="w-4 h-4 text-emerald-400"></i>
-              NVIDIA RTX 4070 / 4090
+              NVIDIA RTX 4070 / 4090 &amp; Intel Arc
             </td>
-            <td class="py-3.5 px-4 text-zinc-400">12 - 24 GB VRAM</td>
-            <td class="py-3.5 px-4 text-cyan-400">CUDA / Ollama 14B-32B</td>
+            <td class="py-3.5 px-4 text-zinc-400">8 - 24 GB VRAM</td>
+            <td class="py-3.5 px-4 text-cyan-400">CUDA / DirectML / WebGPU / Ollama</td>
             <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">SUPPORTED</span></td>
           </tr>
           <tr class="hover:bg-white/[0.02]">
             <td class="py-3.5 px-4 font-bold text-white flex items-center gap-2">
               <i data-lucide="server" class="w-4 h-4 text-zinc-400"></i>
-              Modern Multi-Core CPU / Apple Silicon
+              Apple Silicon (M1–M4) &amp; Multi-Core CPU
             </td>
             <td class="py-3.5 px-4 text-zinc-400">8 - 128 GB RAM</td>
-            <td class="py-3.5 px-4 text-cyan-400">NumPy BLAS / Ollama CPU</td>
+            <td class="py-3.5 px-4 text-cyan-400">Apple MPS / WebGPU / NumPy BLAS</td>
             <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px]">SUPPORTED</span></td>
           </tr>
         </tbody>
@@ -892,57 +923,498 @@
       }
     }
 
-    // Browser UI Preview Simulator State (strictly local preview)
-    let isRunning = false;
-    let minedTotal = 0.0;
-    let intervalId = null;
+    // Real 1-Click Browser GPU/CPU Miner (WebGPU AMD/NVIDIA/Apple + TypedArray CPU + PoI Sync)
+    const SOLANA_BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+    const SHA256_K = new Uint32Array([
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ]);
 
-    function toggleSimulatedNode() {
+    function sha256Hex(str) {
+      const bytes = new TextEncoder().encode(str);
+      const H = new Uint32Array([
+        0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
+        0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
+      ]);
+      const bitLen = bytes.length * 8;
+      const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+      const padded = new Uint8Array(paddedLen);
+      padded.set(bytes);
+      padded[bytes.length] = 0x80;
+      const dv = new DataView(padded.buffer);
+      dv.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+      dv.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+      const W = new Uint32Array(64);
+      for (let i = 0; i < paddedLen; i += 64) {
+        for (let t = 0; t < 16; t++) W[t] = dv.getUint32(i + t * 4, false);
+        for (let t = 16; t < 64; t++) {
+          const s0 = ((W[t-15]>>>7)|(W[t-15]<<25)) ^ ((W[t-15]>>>18)|(W[t-15]<<14)) ^ (W[t-15]>>>3);
+          const s1 = ((W[t-2]>>>17)|(W[t-2]<<15)) ^ ((W[t-2]>>>19)|(W[t-2]<<13)) ^ (W[t-2]>>>10);
+          W[t] = (W[t-16] + s0 + W[t-7] + s1) >>> 0;
+        }
+        let [a,b,c,d,e,f,g,h] = H;
+        for (let t = 0; t < 64; t++) {
+          const S1 = ((e>>>6)|(e<<26)) ^ ((e>>>11)|(e<<21)) ^ ((e>>>25)|(e<<7));
+          const ch = (e & f) ^ ((~e) & g);
+          const temp1 = (h + S1 + ch + SHA256_K[t] + W[t]) >>> 0;
+          const S0 = ((a>>>2)|(a<<30)) ^ ((a>>>13)|(a<<19)) ^ ((a>>>22)|(a<<10));
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const temp2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + temp1) >>> 0;
+          d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+        }
+        H[0] = (H[0]+a)>>>0; H[1] = (H[1]+b)>>>0; H[2] = (H[2]+c)>>>0; H[3] = (H[3]+d)>>>0;
+        H[4] = (H[4]+e)>>>0; H[5] = (H[5]+f)>>>0; H[6] = (H[6]+g)>>>0; H[7] = (H[7]+h)>>>0;
+      }
+      return Array.from(H, x => x.toString(16).padStart(8, '0')).join('');
+    }
+
+    function solvePoiChallengeBrowser(challenge, wallet, poiHash) {
+      if (!challenge || !challenge.nonce) return { nonce: null, solution: null };
+      const prefix = challenge.prefix || '000';
+      let counter = 0;
+      while (counter < 250000) {
+        const sol = String(counter);
+        if (sha256Hex(`${challenge.nonce}:${wallet}:${poiHash}:${sol}`).startsWith(prefix)) {
+          return { nonce: challenge.nonce, solution: sol };
+        }
+        counter += 1;
+      }
+      return { nonce: challenge.nonce, solution: '0' };
+    }
+
+    function appendTermLine(text, cls = 'text-zinc-300') {
+      const term = document.getElementById('terminal-body');
+      const line = document.createElement('div');
+      line.className = cls;
+      line.innerText = text;
+      term.appendChild(line);
+      while (term.children.length > 80) term.removeChild(term.firstChild);
+      term.scrollTop = term.scrollHeight;
+    }
+
+    function appendEpochRow(timeStr, engineLabel, tflops, poiHash, reward, badgeText, badgeCls) {
+      const term = document.getElementById('terminal-body');
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between gap-2 py-0.5 text-zinc-300';
+      const left = document.createElement('span');
+      left.innerText = `[${timeStr}] ${engineLabel} | ${tflops.toFixed(3)} TF | 0x${poiHash.slice(0, 10)}..`;
+      const right = document.createElement('span');
+      right.className = badgeCls;
+      right.innerText = `+${reward.toFixed(4)} ${badgeText}`;
+      row.append(left, right);
+      term.appendChild(row);
+      while (term.children.length > 80) term.removeChild(term.firstChild);
+      term.scrollTop = term.scrollHeight;
+    }
+
+    function cleanGpuRendererName(raw) {
+      if (!raw) return null;
+      let s = String(raw).trim();
+      const angle = s.match(/^ANGLE\s*\([^,]+,\s*(.+?)\s*(?:,\s*(?:D3D|OpenGL|Vulkan|Metal|ANGLE)|$)/i);
+      if (angle && angle[1]) {
+        s = angle[1].replace(/\s*Direct3D\d+.*$/i, '').replace(/\s*\(0x[0-9a-f]+\)/gi, '').trim();
+      }
+      if (/SwiftShader|llvmpipe|Microsoft Basic/i.test(s)) return null;
+      return s.slice(0, 88);
+    }
+
+    let browserHwCache = null;
+    let webGpuPipelineState = null;
+
+    async function detectBrowserHardware(requestGpuDevice = false) {
+      let gpuName = null;
+      let hasWebGpu = false;
+      let adapter = null;
+
+      if (navigator.gpu) {
+        try {
+          adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
+            || await navigator.gpu.requestAdapter();
+          if (adapter) {
+            hasWebGpu = true;
+            const info = adapter.info || (adapter.requestAdapterInfo ? await adapter.requestAdapterInfo().catch(() => null) : null);
+            if (info) {
+              const raw = [info.vendor, info.architecture, info.description || info.device]
+                .filter(Boolean)
+                .join(' ')
+                .trim();
+              if (raw) gpuName = raw.slice(0, 88);
+            }
+          }
+        } catch {}
+      }
+
+      if (!gpuName) {
+        try {
+          const canvas = document.createElement('canvas');
+          const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+          if (gl) {
+            const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+            const rawGl = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+            gpuName = cleanGpuRendererName(rawGl);
+          }
+        } catch {}
+      }
+
+      const cores = navigator.hardwareConcurrency || 4;
+      const hardware = gpuName
+        ? `${gpuName} (Browser)`
+        : `Browser Multi-Core CPU (${cores} threads)`;
+
+      let device = null;
+      if (requestGpuDevice && adapter) {
+        try {
+          device = await adapter.requestDevice();
+          webGpuPipelineState = null;
+        } catch {
+          hasWebGpu = false;
+        }
+      }
+
+      const engineMode = (hasWebGpu && (!requestGpuDevice || device))
+        ? 'Browser WebGPU Tensor'
+        : 'Browser Float32 Matrix';
+      browserHwCache = { hasGpu: Boolean(gpuName || hasWebGpu), hasWebGpu, hardware, engineMode, device };
+      const badgeEl = document.getElementById('miner-hw-badge');
+      if (badgeEl) {
+        badgeEl.innerText = hasWebGpu
+          ? `${hardware} • WebGPU Ready`
+          : `${hardware} • CPU Tensor Mode`;
+      }
+      return browserHwCache;
+    }
+
+    async function runWebGpuMatrixEpoch(device, epochNum) {
+      const size = 256;
+      const iters = 8;
+      if (!webGpuPipelineState || webGpuPipelineState.device !== device) {
+        const shaderCode = `
+          @group(0) @binding(0) var<storage, read> A : array<f32>;
+          @group(0) @binding(1) var<storage, read> B : array<f32>;
+          @group(0) @binding(2) var<storage, read_write> C : array<f32>;
+          @compute @workgroup_size(8, 8)
+          fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
+            let N : u32 = ${size}u;
+            if (gid.x >= N || gid.y >= N) { return; }
+            var sum : f32 = 0.0;
+            let row = gid.y * N;
+            for (var k : u32 = 0u; k < N; k = k + 1u) {
+              sum = sum + A[row + k] * B[k * N + gid.x];
+            }
+            C[row + gid.x] = sum;
+          }
+        `;
+        const module = device.createShaderModule({ code: shaderCode });
+        const pipeline = device.createComputePipeline({
+          layout: 'auto',
+          compute: { module, entryPoint: 'main' }
+        });
+        webGpuPipelineState = { device, pipeline };
+      }
+
+      const count = size * size;
+      const byteSize = count * 4;
+      const aData = new Float32Array(count);
+      const bData = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        aData[i] = Math.sin((i % size) + epochNum * 0.13) * 0.5;
+        bData[i] = Math.cos((i % size) - epochNum * 0.07) * 0.5;
+      }
+
+      const bufA = device.createBuffer({ size: byteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+      const bufB = device.createBuffer({ size: byteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+      const bufC = device.createBuffer({ size: byteSize, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+      const bufRead = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      device.queue.writeBuffer(bufA, 0, aData);
+      device.queue.writeBuffer(bufB, 0, bData);
+
+      const bindGroup = device.createBindGroup({
+        layout: webGpuPipelineState.pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: bufA } },
+          { binding: 1, resource: { buffer: bufB } },
+          { binding: 2, resource: { buffer: bufC } }
+        ]
+      });
+
+      const t0 = performance.now();
+      const encoder = device.createCommandEncoder();
+      for (let p = 0; p < iters; p++) {
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(webGpuPipelineState.pipeline);
+        pass.setBindGroup(0, bindGroup);
+        pass.dispatchWorkgroups(size / 8, size / 8);
+        pass.end();
+      }
+      encoder.copyBufferToBuffer(bufC, 0, bufRead, 0, 16);
+      device.queue.submit([encoder.finish()]);
+      await bufRead.mapAsync(GPUMapMode.READ);
+      const sample = new Float32Array(bufRead.getMappedRange().slice(0));
+      bufRead.unmap();
+      const dt = Math.max(0.0002, (performance.now() - t0) / 1000);
+
+      bufA.destroy(); bufB.destroy(); bufC.destroy(); bufRead.destroy();
+      const flops = 2.0 * Math.pow(size, 3) * iters;
+      const tflops = Number((flops / (dt * 1e12)).toFixed(4));
+      return {
+        engineMode: 'Browser WebGPU Tensor',
+        taskLabel: `WebGPU ${size}x${size}x${iters}`,
+        elapsedS: dt,
+        tflops,
+        checksum: `${sample[0].toFixed(4)}:${sample[3].toFixed(4)}`,
+        workScore: Math.min(0.035, Math.max(0.004, tflops * 0.008))
+      };
+    }
+
+    function runCpuMatrixEpoch(epochNum) {
+      const n = 96;
+      const a = new Float32Array(n * n);
+      const b = new Float32Array(n * n);
+      for (let i = 0; i < n * n; i++) {
+        a[i] = Math.sin((i + 1) * 0.01 + epochNum);
+        b[i] = Math.cos((i + 1) * 0.02 - epochNum);
+      }
+      const t0 = performance.now();
+      let acc = 0;
+      for (let i = 0; i < n; i++) {
+        const row = i * n;
+        for (let j = 0; j < n; j++) {
+          let s = 0;
+          for (let k = 0; k < n; k++) s += a[row + k] * b[k * n + j];
+          acc += s;
+        }
+      }
+      const dt = Math.max(0.0005, (performance.now() - t0) / 1000);
+      const flops = 2.0 * Math.pow(n, 3);
+      const tflops = Number((flops / (dt * 1e12)).toFixed(4));
+      const checksum = sha256Hex(`${epochNum}:${acc.toFixed(6)}`).slice(0, 16);
+      return {
+        engineMode: 'Browser Float32 Matrix',
+        taskLabel: `CPU Matrix ${n}x${n}`,
+        elapsedS: dt,
+        tflops,
+        checksum,
+        workScore: Math.min(0.012, Math.max(0.0025, tflops * 0.04))
+      };
+    }
+
+    let browserMinerActive = false;
+    let isDemoRunning = false;
+    let demoIntervalId = null;
+    let demoTotal = 0;
+
+    function stopDemoMode() {
+      if (!isDemoRunning) return;
+      isDemoRunning = false;
+      clearInterval(demoIntervalId);
+      demoIntervalId = null;
+      document.getElementById('demo-btn-text').innerText = 'UI Demo Only';
+      document.getElementById('hash-speed').innerText = 'Idle';
+    }
+
+    async function connectMinerPhantom() {
+      const provider = (window.phantom && window.phantom.solana && window.phantom.solana.isPhantom)
+        ? window.phantom.solana
+        : (window.solana && window.solana.isPhantom ? window.solana : null);
+      if (!provider) {
+        appendTermLine('[!] Phantom extension not found here. Paste any Phantom/Solflare public address in the box above (or open in Phantom App browser).', 'text-amber-400');
+        document.getElementById('miner-wallet-input').focus();
+        return;
+      }
+      try {
+        const resp = await provider.connect();
+        document.getElementById('miner-wallet-input').value = resp.publicKey.toBase58();
+        appendTermLine(`[✔] Phantom connected: ${resp.publicKey.toBase58()}`, 'text-emerald-400');
+      } catch (err) {
+        appendTermLine(`[!] Phantom connection cancelled: ${err && err.message ? err.message : err}`, 'text-amber-400');
+      }
+    }
+
+    function copyCurlCommand() {
+      const cmd = document.getElementById('curl-oneliner').innerText;
+      navigator.clipboard.writeText(cmd);
+      document.getElementById('copy-curl-text').innerText = 'Copied!';
+      setTimeout(() => { document.getElementById('copy-curl-text').innerText = 'Copy Mac/Linux Cmd'; }, 2000);
+    }
+
+    async function toggleBrowserMiner() {
       const btn = document.getElementById('toggle-node-btn');
       const btnText = document.getElementById('node-btn-text');
-      const hashSpeed = document.getElementById('hash-speed');
-      const term = document.getElementById('terminal-body');
+      const speedEl = document.getElementById('hash-speed');
+      const badgeEl = document.getElementById('browser-mode-badge');
 
-      if (!isRunning) {
-        isRunning = true;
-        btnText.innerText = "Stop Preview";
-        btn.classList.remove('bg-zinc-800', 'hover:bg-zinc-700');
-        btn.classList.add('bg-rose-600', 'hover:bg-rose-500');
-        hashSpeed.innerText = "UI Demo Mode";
-
-        const tasks = ['MatMul 512x512 (Preview)', 'Ollama 8B Shard (Preview)', 'PoI Hash Check (Preview)'];
-
-        intervalId = setInterval(() => {
-          const t = tasks[Math.floor(Math.random() * tasks.length)];
-          const reward = 0.0085;
-          minedTotal += reward;
-          document.getElementById('mined-balance').innerText = minedTotal.toFixed(4) + " demo";
-
-          const line = document.createElement('div');
-          const time = new Date().toLocaleTimeString();
-          const hash = "0x" + Math.random().toString(16).substring(2, 12) + "...";
-          line.className = "flex items-center justify-between py-0.5 text-zinc-300";
-          line.innerHTML = `<span>[${time}] [PREVIEW] ${t} (${hash})</span> <span class="text-amber-400 font-bold">+${reward.toFixed(4)} demo</span>`;
-          term.appendChild(line);
-          term.scrollTop = term.scrollHeight;
-        }, 1600);
-
-      } else {
-        isRunning = false;
-        clearInterval(intervalId);
-        btnText.innerText = "Preview Node UI";
-        btn.classList.remove('bg-rose-600', 'hover:bg-rose-500');
-        btn.classList.add('bg-zinc-800', 'hover:bg-zinc-700');
-        hashSpeed.innerText = "Idle";
-
-        const line = document.createElement('div');
-        line.className = "text-amber-400 py-1";
-        line.innerText = "[!] UI Preview stopped. Use worker_node.py for real Testnet points.";
-        term.appendChild(line);
-        term.scrollTop = term.scrollHeight;
+      if (browserMinerActive) {
+        browserMinerActive = false;
+        btnText.innerText = 'Start Real Mining (0 Downloads)';
+        btn.className = 'px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:opacity-95 text-black font-black text-xs flex items-center gap-2 transition-all shadow-lg shadow-emerald-500/20';
+        speedEl.innerText = 'Stopped';
+        appendTermLine('[!] Browser miner stopped gracefully.', 'text-amber-400');
+        return;
       }
-      lucide.createIcons();
+
+      const wallet = (document.getElementById('miner-wallet-input').value || '').trim();
+      if (!SOLANA_BASE58_RE.test(wallet)) {
+        appendTermLine('[ERROR] Please paste a valid Solana wallet address above (or click Connect Phantom) before starting real mining.', 'text-rose-400 font-bold');
+        document.getElementById('miner-wallet-input').focus();
+        return;
+      }
+
+      stopDemoMode();
+      browserMinerActive = true;
+      btnText.innerText = 'Stop Browser Miner';
+      btn.className = 'px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs flex items-center gap-2 transition-all';
+      badgeEl.innerText = 'LIVE ON TESTNET LEDGER';
+      badgeEl.className = 'text-[10px] font-mono px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+
+      const hw = await detectBrowserHardware(true);
+      speedEl.innerText = hw.engineMode;
+      appendTermLine(`[*] Registering ${hw.hardware} (${hw.engineMode}) for ${wallet.slice(0, 6)}...${wallet.slice(-4)}`, 'text-cyan-300');
+
+      let activeChallenge = null;
+      let totalEarned = 0;
+      let epoch = 0;
+
+      try {
+        const regRes = await fetch(`${API_BASE}/api/nodes/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            wallet,
+            hardware: hw.hardware,
+            vram_gb: 0,
+            cuda: hw.hasGpu,
+            engine_mode: hw.engineMode,
+            supports_llm: false
+          })
+        });
+        const reg = await regRes.json();
+        if (!regRes.ok || !reg.success) {
+          throw new Error(reg.error || `HTTP ${regRes.status}`);
+        }
+        activeChallenge = reg.challenge;
+        totalEarned = Number(reg.existing_rewards || 0);
+        epoch = Number(reg.epochs || 0);
+        document.getElementById('mined-balance').innerText = `${totalEarned.toFixed(4)} pts`;
+        appendTermLine(`[✔] Registered (${reg.node_id})! Existing synced balance: ${totalEarned.toFixed(4)} pts`, 'text-emerald-400 font-bold');
+      } catch (err) {
+        browserMinerActive = false;
+        btnText.innerText = 'Start Real Mining (0 Downloads)';
+        btn.className = 'px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:opacity-95 text-black font-black text-xs flex items-center gap-2 transition-all shadow-lg shadow-emerald-500/20';
+        speedEl.innerText = 'Idle';
+        appendTermLine(`[REJECTED] ${err && err.message ? err.message : err}`, 'text-rose-400 font-bold');
+        return;
+      }
+
+      while (browserMinerActive) {
+        epoch += 1;
+        let computeRes;
+        if (hw.device && hw.hasWebGpu) {
+          try {
+            computeRes = await runWebGpuMatrixEpoch(hw.device, epoch);
+          } catch {
+            computeRes = runCpuMatrixEpoch(epoch);
+          }
+        } else {
+          computeRes = runCpuMatrixEpoch(epoch);
+        }
+
+        const jobId = `#${String(epoch).padStart(5, '0')}`;
+        const poiHash = sha256Hex(`${wallet}|${jobId}|${computeRes.engineMode}|${computeRes.checksum}|${Date.now()}`).slice(0, 16);
+        const epochReward = Number(Math.min(0.05, Math.max(0.001, 0.0005 + computeRes.workScore)).toFixed(4));
+        const { nonce, solution } = solvePoiChallengeBrowser(activeChallenge, wallet, poiHash);
+        const timeStr = new Date().toLocaleTimeString();
+
+        try {
+          const hbRes = await fetch(`${API_BASE}/api/nodes/heartbeat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              wallet,
+              tflops: computeRes.tflops,
+              job_id: jobId,
+              poi_hash: poiHash,
+              reward: epochReward,
+              hardware: hw.hardware,
+              vram_gb: 0,
+              cuda: hw.hasGpu,
+              engine_mode: computeRes.engineMode,
+              supports_llm: false,
+              challenge_nonce: nonce,
+              challenge_solution: solution
+            })
+          });
+          const hb = await hbRes.json();
+          if (hb.next_challenge) activeChallenge = hb.next_challenge;
+          if (hb.status === 'ACK') {
+            totalEarned = Number(hb.total_reward || (totalEarned + epochReward));
+            document.getElementById('mined-balance').innerText = `${totalEarned.toFixed(4)} pts`;
+            document.getElementById('hash-speed').innerText = `${computeRes.tflops.toFixed(3)} TF`;
+            appendEpochRow(timeStr, computeRes.taskLabel, computeRes.tflops, poiHash, epochReward, `[SYNCED ${totalEarned.toFixed(4)}]`, 'text-emerald-400 font-bold');
+            if (epoch === 1 || epoch % 4 === 0) guardedSync();
+          } else if (hb.status === 'RATE_LIMITED') {
+            appendTermLine(`[!] Cooldown wait... resuming next epoch.`, 'text-amber-300');
+          } else {
+            appendTermLine(`[!] Heartbeat ${hb.status || 'WARN'}: ${hb.error || hb.code || ''}`, 'text-amber-400');
+            if (hb.status === 'REJECTED' && !hb.next_challenge) {
+              const refreshRes = await fetch(`${API_BASE}/api/nodes/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  wallet,
+                  hardware: hw.hardware,
+                  vram_gb: 0,
+                  cuda: hw.hasGpu,
+                  engine_mode: hw.engineMode,
+                  supports_llm: false
+                })
+              });
+              const refreshed = await refreshRes.json();
+              if (refreshRes.ok && refreshed.challenge) activeChallenge = refreshed.challenge;
+            }
+          }
+        } catch (err) {
+          appendTermLine(`[!] Network error: ${err && err.message ? err.message : err}`, 'text-rose-400');
+        }
+
+        await new Promise((r) => setTimeout(r, 2200));
+      }
     }
+
+    function toggleSimulatedNode() {
+      if (browserMinerActive) toggleBrowserMiner();
+      const btnText = document.getElementById('demo-btn-text');
+      const hashSpeed = document.getElementById('hash-speed');
+      const badgeEl = document.getElementById('browser-mode-badge');
+
+      if (!isDemoRunning) {
+        isDemoRunning = true;
+        btnText.innerText = 'Stop UI Demo';
+        hashSpeed.innerText = 'UI Demo Mode';
+        badgeEl.innerText = 'UI PREVIEW DEMO (NOT ON-CHAIN)';
+        badgeEl.className = 'text-[10px] font-mono px-2.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20';
+        const tasks = ['WebGPU MatMul (Demo)', 'Ollama 8B Shard (Demo)', 'PoI Hash Check (Demo)'];
+        demoIntervalId = setInterval(() => {
+          const t = tasks[Math.floor(Math.random() * tasks.length)];
+          demoTotal += 0.0085;
+          document.getElementById('mined-balance').innerText = demoTotal.toFixed(4) + ' demo';
+          appendEpochRow(new Date().toLocaleTimeString(), t, 1.25, Math.random().toString(16).slice(2, 14), 0.0085, 'demo', 'text-amber-400 font-bold');
+        }, 1600);
+      } else {
+        stopDemoMode();
+        appendTermLine('[!] UI Demo stopped. Paste your Solana wallet above for real mining.', 'text-amber-400');
+      }
+    }
+
+    detectBrowserHardware(false);
+    lucide.createIcons();
   </script>
 </body>
 </html>

@@ -10,22 +10,23 @@
 
 ---
 
-## ⚡ Quickstart: Run a Worker Node (Live Leaderboard Sync)
+## ⚡ Quickstart: Mine in 1 Click (Browser or Desktop)
 
-Join the public Devnet testnet, execute real local hardware compute (loaded Ollama LLM inference, PyTorch CUDA, NumPy BLAS matrix ops, or zero-dependency Python fallback), and sync your Proof-of-Inference points to the live leaderboard.
+Works across **AMD Radeon (WebGPU / DirectML / ROCm / Ollama)**, **NVIDIA RTX/GTX (CUDA / WebGPU)**, **Intel Arc**, **Apple Silicon (M1–M4 MPS)**, and **any CPU PC** with zero email or SOL balance needed.
 
-### Option 1: One-Click Windows Launcher
-1. Download or clone this repository (`git clone https://github.com/federal216/decentralized-ai.git`).
-2. Double-click `start_miner.bat`.
-3. Paste your Solana Base58 wallet address (or press Enter for the Devnet demo wallet).
-4. Watch your wallet & measured compute appear live at **[federal216.github.io/decentralized-ai/#leaderboard](https://federal216.github.io/decentralized-ai/#leaderboard)**.
+### Option 1: Zero-Download Browser Miner (Easiest — Windows / Mac / Linux)
+1. Open **[federal216.github.io/decentralized-ai/#node-runner](https://federal216.github.io/decentralized-ai/#node-runner)**.
+2. Paste your Phantom/Solana wallet address (or click **Connect Phantom**).
+3. Click **Start Real Mining (0 Downloads)** — runs WebGPU compute directly on your AMD/NVIDIA/Apple GPU (or CPU fallback) and syncs live to the leaderboard.
 
-### Option 2: Command Line (Windows / Linux / macOS)
-Zero third-party dependencies required (uses Python stdlib by default; automatically leverages `torch`, `numpy`, or a running local `ollama` instance when present):
+### Option 2: 1-Click Windows Standalone Launcher (`start_miner.bat`)
+1. Download [`start_miner.bat`](https://federal216.github.io/decentralized-ai/start_miner.bat) directly from the portal (no `git clone` needed — it auto-fetches `worker_node.py`).
+2. Double-click `start_miner.bat` and paste your Solana wallet address.
+*(Optional Windows GPU acceleration for AMD/Intel GPUs: `pip install torch torch-directml`; for NVIDIA GPUs: PyTorch CUDA; or run local [Ollama](https://ollama.com) on any GPU).*
+
+### Option 3: Mac / Linux 1-Line Command
 ```bash
-git clone https://github.com/federal216/decentralized-ai.git
-cd decentralized-ai
-python scripts/worker_node.py --wallet <YOUR_SOLANA_WALLET_ADDRESS>
+curl -sSL https://federal216.github.io/decentralized-ai/scripts/worker_node.py -o worker_node.py && python3 worker_node.py --wallet <YOUR_SOLANA_WALLET_ADDRESS>
 ```
 
 ---

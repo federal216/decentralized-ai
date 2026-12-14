@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-DecentralizedAI ($DEAI) - Edge Compute Worker Node Client v2.2.0
-Runs real local hardware compute (Ollama inference if loaded, CUDA/NumPy tensor ops,
-or pure-Python matrix/hash fallback) and syncs Proof-of-Inference (PoI) test points
-to the live DecentralizedAI Testnet Ledger.
+DecentralizedAI ($DEAI) - Edge Compute Worker Node Client v2.4.0
+Runs real local hardware compute across ALL GPUs & CPUs:
+  - Ollama LLM inference (AMD ROCm/Vulkan, NVIDIA CUDA, Apple Metal, CPU)
+  - PyTorch GPU Tensors (NVIDIA CUDA, AMD ROCm, Windows DirectML for AMD/Intel, Apple MPS)
+  - NumPy BLAS or zero-dependency Pure-Python matrix/hash fallback
 """
 
 import sys
@@ -98,24 +99,121 @@ def get_solana_devnet_slot(api_url=None):
     return None
 
 
+def _probe_os_gpu():
+    """Probe discrete/integrated GPUs (AMD Radeon, NVIDIA, Intel Arc, Apple) via OS tools."""
+    system = platform.system()
+    try:
+        if system == "Windows":
+            ps_cmd = (
+                "Get-CimInstance Win32_VideoController | "
+                "Select-Object Name,AdapterRAM | ConvertTo-Json -Compress"
+            )
+            out = subprocess.check_output(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
+                stderr=subprocess.DEVNULL,
+                timeout=4,
+                text=True,
+            ).strip()
+            if out:
+                parsed = json.loads(out)
+                items = parsed if isinstance(parsed, list) else [parsed]
+                best = None
+                for item in items:
+                    name = str((item or {}).get("Name") or "").strip()
+                    low = name.lower()
+                    if not name or "microsoft basic" in low or "virtual" in low or "remote" in low:
+                        continue
+                    ram = float((item or {}).get("AdapterRAM") or 0)
+                    is_discrete = any(k in low for k in ("radeon", "amd", "nvidia", "rtx", "gtx", "arc", "geforce", "quadro"))
+                    score = (2 if is_discrete else 1, ram)
+                    if best is None or score > best[0]:
+                        best = (score, name, round(ram / (1024 ** 3), 2) if ram > 0 else 0.0)
+                if best:
+                    return best[1], best[2]
+        elif system == "Darwin":
+            out = subprocess.check_output(
+                ["system_profiler", "SPDisplaysDataType", "-json"],
+                stderr=subprocess.DEVNULL,
+                timeout=4,
+                text=True,
+            ).strip()
+            if out:
+                displays = (json.loads(out).get("SPDisplaysDataType") or [])
+                for d in displays:
+                    name = str((d or {}).get("sppci_model") or "").strip()
+                    vram_str = str((d or {}).get("spdisplays_vram") or (d or {}).get("spdisplays_vram_shared") or "")
+                    vram_m = re.search(r"(\d+)\s*(GB|MB)", vram_str, re.I)
+                    vram_gb = 0.0
+                    if vram_m:
+                        val = float(vram_m.group(1))
+                        vram_gb = round(val / 1024.0, 2) if vram_m.group(2).upper() == "MB" else val
+                    if name:
+                        return name, vram_gb
+        else:
+            # Linux: try rocm-smi first, then lspci
+            try:
+                rocm_out = subprocess.check_output(
+                    ["rocm-smi", "--showproductname"], stderr=subprocess.DEVNULL, timeout=3, text=True
+                )
+                for line in rocm_out.splitlines():
+                    if "Card Series" in line or "Card model" in line:
+                        val = line.split(":", 1)[-1].strip()
+                        if val:
+                            return val, 0.0
+            except Exception:
+                pass
+            lspci_out = subprocess.check_output(["lspci"], stderr=subprocess.DEVNULL, timeout=3, text=True)
+            for line in lspci_out.splitlines():
+                low = line.lower()
+                if ("vga compatible" in low or "3d controller" in low or "display controller" in low) and any(
+                    v in low for v in ("amd", "ati", "radeon", "nvidia", "intel")
+                ):
+                    return line.split(":", 2)[-1].strip(), 0.0
+    except Exception:
+        pass
+    return None, 0.0
+
+
 def detect_hardware():
     print("\033[96m[*] Probing local compute hardware...\033[0m", flush=True)
-    has_cuda = False
+    has_gpu = False
+    accel_label = f"CPU Mode ({os.cpu_count() or 1} cores, Zero GPU Required)"
     device_name = platform.processor() or f"{platform.machine()} CPU ({os.cpu_count() or 1} threads)"
     vram_gb = 0.0
 
-    # 1. Check PyTorch CUDA first
+    # 1. PyTorch CUDA (NVIDIA) or HIP/ROCm (AMD Linux)
     try:
         import torch
         if torch.cuda.is_available():
-            has_cuda = True
+            has_gpu = True
             device_name = torch.cuda.get_device_name(0)
             vram_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024 ** 3), 2)
+            is_rocm = bool(getattr(getattr(torch, "version", None), "hip", None))
+            accel_label = "AMD ROCm GPU Detected" if is_rocm else "NVIDIA CUDA GPU Detected"
+        elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            has_gpu = True
+            os_name, os_vram = _probe_os_gpu()
+            device_name = os_name or "Apple Silicon GPU (Metal MPS)"
+            vram_gb = os_vram
+            accel_label = "Apple Metal (MPS) GPU Detected"
     except Exception:
         pass
 
-    # 2. Fallback to nvidia-smi if PyTorch isn't installed
-    if not has_cuda:
+    # 2. PyTorch DirectML (Windows AMD Radeon / Intel Arc / NVIDIA)
+    if not has_gpu:
+        try:
+            import torch_directml
+            if torch_directml.is_available():
+                has_gpu = True
+                device_name = torch_directml.device_name(0) or "DirectML GPU"
+                _, os_vram = _probe_os_gpu()
+                vram_gb = os_vram
+                accel_label = "DirectML GPU Detected (AMD/Intel/NVIDIA)"
+        except Exception:
+            pass
+
+    # 3. Fallback to nvidia-smi if PyTorch isn't installed
+    if not has_gpu:
         try:
             out = subprocess.check_output(
                 ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
@@ -128,16 +226,53 @@ def detect_hardware():
                 parts = [p.strip() for p in first_line.split(",")]
                 if parts and parts[0]:
                     device_name = parts[0]
-                    has_cuda = True
+                    has_gpu = True
+                    accel_label = "NVIDIA GPU Detected"
                     if len(parts) > 1:
                         vram_gb = round(float(parts[1]) / 1024.0, 2)
         except Exception:
             pass
 
-    accel = "NVIDIA GPU Detected" if has_cuda else f"Legacy CPU / Any PC Mode ({os.cpu_count() or 1} cores, Zero GPU Required)"
+    # 4. OS GPU probe (AMD Radeon, Intel Arc, Apple Silicon without PyTorch)
+    if not has_gpu:
+        os_name, os_vram = _probe_os_gpu()
+        if os_name:
+            device_name = os_name
+            vram_gb = os_vram
+            has_gpu = True
+            accel_label = "GPU Detected (Ollama / WebGPU / NumPy Ready)"
+
     print(f"  \033[92m✔ Hardware Target:\033[0m \033[1m{device_name}\033[0m")
-    print(f"  \033[92m✔ Acceleration:\033[0m    {accel}" + (f" ({vram_gb} GB VRAM)" if vram_gb > 0 else ""))
-    return has_cuda, device_name, vram_gb
+    print(f"  \033[92m✔ Acceleration:\033[0m    {accel_label}" + (f" ({vram_gb} GB VRAM)" if vram_gb > 0 else ""))
+    return has_gpu, device_name, vram_gb
+
+
+def _run_torch_matmul_bench(torch_mod, device_obj, sync_fn, engine_mode, task_prefix, size=1024, iters=16):
+    """Run FP32 tensor matrix multiplication on any PyTorch device (CUDA, ROCm, DirectML, MPS)."""
+    a = torch_mod.randn((size, size), device=device_obj, dtype=torch_mod.float32)
+    b = torch_mod.randn((size, size), device=device_obj, dtype=torch_mod.float32)
+    if sync_fn:
+        sync_fn()
+    t0 = time.perf_counter()
+    c = None
+    for _ in range(iters):
+        c = torch_mod.matmul(a, b)
+    if sync_fn:
+        sync_fn()
+    # Read scalar on CPU to ensure lazy GPU/DirectML execution finishes even without explicit sync
+    c0 = float(c[0, 0].item())
+    cmean = float(c.mean().item())
+    dt = max(0.0001, time.perf_counter() - t0)
+    flops = 2.0 * (size ** 3) * iters
+    tflops = round(flops / (dt * 1e12), 3)
+    return {
+        "engine_mode": engine_mode,
+        "task_label": f"{task_prefix} {size}x{size}x{iters}",
+        "elapsed_s": dt,
+        "tflops": tflops,
+        "checksum": f"{c0:.6f}:{cmean:.6f}",
+        "work_score": min(0.04, max(0.005, tflops * 0.003)),
+    }
 
 
 def check_loaded_ollama_model():
@@ -218,32 +353,36 @@ def run_real_compute_epoch(epoch_num, mode="auto"):
         except Exception:
             pass
 
-    # 2. PyTorch CUDA Tensor Compute
+    # 2. PyTorch GPU Tensor Compute (NVIDIA CUDA, AMD ROCm, Apple MPS)
     try:
         import torch
         if torch.cuda.is_available():
-            size = 1024
-            iters = 20
-            a = torch.randn((size, size), device="cuda", dtype=torch.float32)
-            b = torch.randn((size, size), device="cuda", dtype=torch.float32)
-            torch.cuda.synchronize()
-            t0 = time.perf_counter()
-            c = None
-            for _ in range(iters):
-                c = torch.matmul(a, b)
-            torch.cuda.synchronize()
-            dt = max(0.0001, time.perf_counter() - t0)
-            flops = 2.0 * (size ** 3) * iters
-            tflops = round(flops / (dt * 1e12), 3)
-            checksum = f"{float(c[0, 0].item()):.6f}:{float(c.mean().item()):.6f}"
-            return {
-                "engine_mode": "PyTorch CUDA Tensor",
-                "task_label": f"CUDA MatMul {size}x{size}x{iters}",
-                "elapsed_s": dt,
-                "tflops": tflops,
-                "checksum": checksum,
-                "work_score": min(0.04, max(0.005, tflops * 0.003)),
-            }
+            is_rocm = bool(getattr(getattr(torch, "version", None), "hip", None))
+            return _run_torch_matmul_bench(
+                torch,
+                "cuda",
+                torch.cuda.synchronize,
+                "PyTorch ROCm Tensor" if is_rocm else "PyTorch CUDA Tensor",
+                "ROCm MatMul" if is_rocm else "CUDA MatMul",
+                size=1024,
+                iters=20,
+            )
+        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            sync_mps = getattr(getattr(torch, "mps", None), "synchronize", None)
+            return _run_torch_matmul_bench(
+                torch, "mps", sync_mps, "PyTorch Apple MPS Tensor", "MPS MatMul", size=768, iters=12
+            )
+    except Exception:
+        pass
+
+    # 3. PyTorch DirectML GPU Tensor Compute (Windows AMD Radeon, Intel Arc, NVIDIA)
+    try:
+        import torch
+        import torch_directml
+        if torch_directml.is_available():
+            return _run_torch_matmul_bench(
+                torch, torch_directml.device(), None, "PyTorch DirectML GPU", "DML MatMul", size=768, iters=12
+            )
     except Exception:
         pass
 
