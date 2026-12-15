@@ -127,7 +127,7 @@ const server = http.createServer(async (req, res) => {
 
 if (require.main === module) {
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`DecentralizedAI ($DEAIM) standalone server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Decentralized AI Mesh ($DEAIM) standalone server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

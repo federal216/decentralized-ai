@@ -1,10 +1,10 @@
 @echo off
-title DecentralizedAI ($DEAIM) - 1-Click GPU & CPU Miner
+title Decentralized AI Mesh ($DEAIM) - 1-Click GPU & CPU Miner
 color 0A
 cls
 
 echo ===============================================================================
-echo       DECENTRALIZED AI ($DEAIM) - 1-CLICK TESTNET MINER LAUNCHER
+echo       DECENTRALIZED AI MESH ($DEAIM) - 1-CLICK TESTNET MINER LAUNCHER
 echo    Supports NVIDIA CUDA, AMD Radeon (DirectML/ROCm/Ollama), Apple & Any CPU
 echo ===============================================================================
 echo.
@@ -45,7 +45,7 @@ if not exist "%SCRIPT_PATH%" (
 )
 
 if not exist "%SCRIPT_PATH%" (
-    echo [*] Downloading worker_node.py from official DecentralizedAI mirror...
+    echo [*] Downloading worker_node.py from official Decentralized AI Mesh mirror...
     curl -fsSL "https://federal216.github.io/decentralized-ai/scripts/worker_node.py" -o "%SCRIPT_PATH%" >nul 2>&1
     if not exist "%SCRIPT_PATH%" (
         powershell -NoProfile -ExecutionPolicy Bypass -Command "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/federal216/decentralized-ai/main/scripts/worker_node.py' -OutFile '%SCRIPT_PATH%' } catch { exit 1 }"

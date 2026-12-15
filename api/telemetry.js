@@ -43,7 +43,7 @@ module.exports = async (req, res) => {
     const totalEpochs = miners.reduce((acc, m) => acc + (Number(m.epochs) || 0), 0);
 
     return res.status(200).json({
-      protocol: 'DecentralizedAI ($DEAIM)',
+      protocol: 'Decentralized AI Mesh ($DEAIM)',
       status: 'DEVNET PROTOTYPE ACTIVE',
       network: 'devnet',
       persistence: getPersistenceMode(),

@@ -637,7 +637,7 @@ export default {
         const nextPayoutIso = getNextFirstOfMonthIso(env);
         const halving = getHalvingScheduleInfo(env, nextPayoutIso);
         return jsonResp({
-          protocol: 'DecentralizedAI ($DEAIM)',
+          protocol: 'Decentralized AI Mesh ($DEAIM)',
           status: 'CLOUDFLARE EDGE FAILOVER ACTIVE',
           network: 'devnet',
           persistence: 'neon-postgres-http',

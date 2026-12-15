@@ -118,7 +118,7 @@ async function main() {
     console.log('\x1b[32m[✔] 1,000,000 $DEAIM Minted Successfully!\x1b[0m');
 
     // 6. Attach Metaplex Token Metadata BEFORE revoking Mint Authority
-    console.log('\x1b[36m[*] Attaching Metaplex Token Metadata (DecentralizedAI / $DEAIM)...\x1b[0m');
+    console.log('\x1b[36m[*] Attaching Metaplex Token Metadata (Decentralized AI Mesh / $DEAIM)...\x1b[0m');
     const rpcUrl = clusterApiUrl('devnet');
     const umi = createUmi(rpcUrl);
     const umiSigner = createSignerFromKeypair(umi, fromWeb3JsKeypair(payer));
@@ -132,7 +132,7 @@ async function main() {
         payer: umiSigner,
         updateAuthority: umiSigner.publicKey,
         data: {
-            name: 'DecentralizedAI',
+            name: 'Decentralized AI Mesh',
             symbol: 'DEAIM',
             uri: METADATA_URI,
             sellerFeeBasisPoints: 0,
@@ -178,7 +178,7 @@ async function main() {
     const config = {
         network: "devnet",
         rpc_url: rpcUrl,
-        name: "DecentralizedAI",
+        name: "Decentralized AI Mesh",
         symbol: "DEAIM",
         mint_address: mint.toBase58(),
         metadata_pda: String(metadataPda[0]),
@@ -195,8 +195,8 @@ async function main() {
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2));
 
     console.log('\n' + '='.repeat(80));
-    console.log('\x1b[32m🎉 DECENTRALIZED AI ($DEAIM) DEVNET BAŞARIYLA YAYINLANDI!\x1b[0m');
-    console.log(`  • Token Adı:      DecentralizedAI ($DEAIM)`);
+    console.log('\x1b[32m🎉 DECENTRALIZED AI MESH ($DEAIM) DEVNET BAŞARIYLA YAYINLANDI!\x1b[0m');
+    console.log(`  • Token Adı:      Decentralized AI Mesh ($DEAIM)`);
     console.log(`  • Toplam Arz:     1,000,000 (Sabit & Kilitli)`);
     console.log(`  • Mint Adresi:    \x1b[93m${mint.toBase58()}\x1b[0m`);
     console.log(`  • Sahip Cüzdan:   \x1b[94m${recipientPubkey.toBase58()}\x1b[0m`);

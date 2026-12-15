@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DecentralizedAI ($DEAIM) - Edge Compute Worker Node Client v2.5.0
+Decentralized AI Mesh ($DEAIM) - Edge Compute Worker Node Client v2.5.0
 Runs real local hardware compute across ALL GPUs & CPUs:
   - Ollama LLM inference (AMD ROCm/Vulkan, NVIDIA CUDA, Apple Metal, CPU)
   - PyTorch GPU Tensors (NVIDIA CUDA, AMD ROCm, Windows DirectML for AMD/Intel, Apple MPS)
@@ -1105,7 +1105,7 @@ def run_node_loop(
             # Respect server 8s anti-spam cooldown cleanly (12s cycle supports thousands of concurrent miners)
             time.sleep(max(1.0, 12.0 - res["elapsed_s"]))
     except KeyboardInterrupt:
-        print("\n\033[91m[!] Node gracefully disconnected from DecentralizedAI Testnet.\033[0m")
+        print("\n\033[91m[!] Node gracefully disconnected from Decentralized AI Mesh Testnet.\033[0m")
     finally:
         if p2p_srv:
             try:
@@ -1124,7 +1124,7 @@ def run_node_loop(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="DecentralizedAI Compute Worker Node")
+    parser = argparse.ArgumentParser(description="Decentralized AI Mesh Compute Worker Node")
     parser.add_argument("--wallet", type=str, default="", help="Solana Base58 Wallet Address to earn Testnet points")
     parser.add_argument("--network", type=str, default="devnet", choices=["devnet", "mainnet"], help="Solana Cluster")
     parser.add_argument("--api", type=str, default=DEFAULT_API_URL, help="Testnet Telemetry API base URL")

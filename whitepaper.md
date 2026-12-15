@@ -1,4 +1,4 @@
-# DecentralizedAI ($DEAIM) — Master Protocol Whitepaper
+# Decentralized AI Mesh ($DEAIM) — Master Protocol Whitepaper
 ### Autonomous Peer-to-Peer Neural Compute Mesh & DePIN Inference Engine
 **Document Version:** 2.0.0 (Mainnet Architecture Specification)  
 **Smart Contract Architecture:** Solana SPL Standard  
@@ -14,7 +14,7 @@ Centralized artificial intelligence providers (OpenAI, AWS, Google Cloud, Micros
 
 Meanwhile, a massive, uncoordinated global supply of consumer compute—exceeding 150 million NVIDIA GeForce RTX GPUs—remains drastically underutilized. 
 
-**DecentralizedAI ($DEAIM)** is a decentralized physical infrastructure network (DePIN) and peer-to-peer compute routing protocol that aggregates consumer GPUs into a unified, censorship-resistant neural supercomputer. Powered by a novel **Proof-of-Inference (PoI)** consensus mechanism and an ultra-scarce, strictly hard-capped supply of **1,000,000 $DEAIM**, the protocol establishes an autonomous compute economy where hardware owners earn cryptographic emissions for verified model execution.
+**Decentralized AI Mesh ($DEAIM)** is a decentralized physical infrastructure network (DePIN) and peer-to-peer compute routing protocol that aggregates consumer GPUs into a unified, censorship-resistant neural supercomputer. Powered by a novel **Proof-of-Inference (PoI)** consensus mechanism and an ultra-scarce, strictly hard-capped supply of **1,000,000 $DEAIM**, the protocol establishes an autonomous compute economy where hardware owners earn cryptographic emissions for verified model execution.
 
 ---
 
@@ -75,7 +75,7 @@ Where:
 ---
 
 ### 2.2 The Self-Evolving Swarm: How $DEAIM Grows Exponentially Stronger
-A single consumer graphics card cannot run a 671-billion parameter frontier AI model alone. But when thousands of consumer GPUs connect via DecentralizedAI's peer-to-peer mesh, an extraordinary emergent intelligence is born:
+A single consumer graphics card cannot run a 671-billion parameter frontier AI model alone. But when thousands of consumer GPUs connect via Decentralized AI Mesh's peer-to-peer mesh, an extraordinary emergent intelligence is born:
 
 1. **Dynamic Tensor Sharding (Pipeline Parallelism):**
    The neural network's layers are automatically partitioned across the network. If Node A runs Layers 1–12, Node B runs 13–28, and Node C runs 29–48, consumer RTX cards collectively form a supercomputer capable of running models larger than GPT-4.
@@ -94,7 +94,7 @@ A single consumer graphics card cannot run a 671-billion parameter frontier AI m
 
 ## 3. Strict 1,000,000 Tokenomics & Emission Schedule
 
-Unlike inflationary shitcoins that flood the market with billions of worthless tokens, **DecentralizedAI ($DEAIM)** adopts an **ultra-scarce, hard-money monetary model** inspired by Yearn Finance ($YFI) and Bitcoin.
+Unlike inflationary shitcoins that flood the market with billions of worthless tokens, **Decentralized AI Mesh ($DEAIM)** adopts an **ultra-scarce, hard-money monetary model** inspired by Yearn Finance ($YFI) and Bitcoin.
 
 ### 3.1 Hard Supply Constraint
 * **Max Total Supply:** **1,000,000 $DEAIM** (One Million Tokens, exactly).
@@ -185,7 +185,7 @@ python scripts/worker_node.py --wallet <YOUR_SOLANA_WALLET>
 
 ## 6. Mathematical Scarcity Comparison
 
-| Metric | Bitcoin ($BTC) | Yearn Finance ($YFI) | DecentralizedAI ($DEAIM) |
+| Metric | Bitcoin ($BTC) | Yearn Finance ($YFI) | Decentralized AI Mesh ($DEAIM) |
 | :--- | :--- | :--- | :--- |
 | **Max Supply** | 21,000,000 | 36,666 | **1,000,000 (Fixed Forever)** |
 | **Founder Locked** | ~1,100,000 (Satoshi) | 0 | **500,000 (50% Plan)** |
@@ -199,7 +199,7 @@ With only 150,000 tokens in day-one circulation, modest liquidity creates explos
 
 ## 7. Legal & Regulatory Disclosures
 
-DecentralizedAI (`$DEAIM`) is an open-source decentralized utility token designed strictly for peer-to-peer compute routing and cryptographic node compensation. 
+Decentralized AI Mesh (`$DEAIM`) is an open-source decentralized utility token designed strictly for peer-to-peer compute routing and cryptographic node compensation. 
 
 1. **No Equity or Profit Guarantees:** Acquisition of `$DEAIM` does not confer shares, dividends, or ownership in any centralized corporate entity.
 2. **Volatile Asset Classification:** Cryptographic tokens are subject to extreme market volatility. Past performance of consumer hardware or network metrics does not guarantee future financial returns.
@@ -207,6 +207,6 @@ DecentralizedAI (`$DEAIM`) is an open-source decentralized utility token designe
 
 ---
 
-*Authored by the DecentralizedAI Core Engineering Team & Autonomous Mesh Contributors.*  
+*Authored by the Decentralized AI Mesh Core Engineering Team & Autonomous Mesh Contributors.*  
 *Official Portal: https://federal216.github.io/decentralized-ai/*  
 *Repository: https://github.com/federal216/decentralized-ai*

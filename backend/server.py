@@ -1,5 +1,5 @@
 """
-DecentralizedAI ($DEAIM) - Local Mesh Telemetry & Coordination Backend
+Decentralized AI Mesh ($DEAIM) - Local Mesh Telemetry & Coordination Backend
 FastAPI Engine with Live Solana Devnet RPC Integration (Zero Fake Metrics)
 """
 
@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 app = FastAPI(
-    title="DecentralizedAI Mesh Telemetry API (Local)",
+    title="Decentralized AI Mesh Mesh Telemetry API (Local)",
     description="Decentralized GPU/CPU Compute Coordination & Proof-of-Inference Gateway",
     version="2.1.0"
 )
@@ -142,7 +142,7 @@ def fetch_live_solana_info():
 @app.get("/")
 def root():
     return {
-        "protocol": "DecentralizedAI ($DEAIM)",
+        "protocol": "Decentralized AI Mesh ($DEAIM)",
         "network": "Solana Devnet",
         "mint": TOKEN_MINT,
         "status": "DEVNET PROTOTYPE ACTIVE",
@@ -161,7 +161,7 @@ def get_telemetry():
     total_epochs = sum(n.get("epochs", 0) for n in ACTIVE_NODES.values())
 
     return {
-        "protocol": "DecentralizedAI ($DEAIM)",
+        "protocol": "Decentralized AI Mesh ($DEAIM)",
         "status": "DEVNET PROTOTYPE ACTIVE",
         "network": "devnet",
         "persistence": "local-memory",
@@ -231,7 +231,7 @@ def register_node(data: NodeRegistration):
         "existing_rewards": round(rec["total_reward"], 4),
         "epochs": rec["epochs"],
         "challenge": challenge,
-        "message": "Node registered on local DecentralizedAI Testnet Ledger"
+        "message": "Node registered on local Decentralized AI Mesh Testnet Ledger"
     }
 
 
@@ -412,5 +412,5 @@ def get_leaderboard():
 
 if __name__ == "__main__":
     import uvicorn
-    print("\x1b[32m[*] Starting DecentralizedAI Mesh Backend on http://localhost:8000\x1b[0m")
+    print("\x1b[32m[*] Starting Decentralized AI Mesh Mesh Backend on http://localhost:8000\x1b[0m")
     uvicorn.run(app, host="127.0.0.1", port=8000)
