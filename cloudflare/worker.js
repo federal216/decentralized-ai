@@ -637,7 +637,7 @@ export default {
         const nextPayoutIso = getNextFirstOfMonthIso(env);
         const halving = getHalvingScheduleInfo(env, nextPayoutIso);
         return jsonResp({
-          protocol: 'DecentralizedAI ($DEAI)',
+          protocol: 'DecentralizedAI ($DEAIM)',
           status: 'CLOUDFLARE EDGE FAILOVER ACTIVE',
           network: 'devnet',
           persistence: 'neon-postgres-http',
@@ -661,8 +661,8 @@ export default {
           mining_pool_total: halving.mining_pool_total,
           next_halving_utc: halving.next_halving_utc,
           halving_schedule: halving.schedule_preview,
-          hard_supply_cap: '1,000,000 $DEAI',
-          founder_vesting: '500,000 $DEAI (Planned 1-Yr Cliff + 10%/Yr on Mainnet)',
+          hard_supply_cap: '1,000,000 $DEAIM',
+          founder_vesting: '500,000 $DEAIM (Planned 1-Yr Cliff + 10%/Yr on Mainnet)',
           timestamp: new Date().toISOString()
         }, 200, 'public, s-maxage=25, stale-while-revalidate=60');
       }

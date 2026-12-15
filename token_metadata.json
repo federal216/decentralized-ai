@@ -1,6 +1,6 @@
 {
   "name": "DecentralizedAI",
-  "symbol": "DEAI",
+  "symbol": "DEAIM",
   "description": "The sovereign DePIN neural compute mesh. Scaling free open-source AI inference across consumer GPUs (AMD, NVIDIA, Intel, Apple) & CPUs. Proof-of-Inference (PoI) consensus. Ultra-scarce 1,000,000 max supply with zero inflation and 500,000 timelocked founder reserve.",
   "image": "https://federal216.github.io/decentralized-ai/decentralized_ai_logo.png",
   "external_url": "https://federal216.github.io/decentralized-ai/",
@@ -16,13 +16,13 @@
   "attributes": [
     { "trait_type": "Sector", "value": "DePIN & Distributed AI" },
     { "trait_type": "Consensus", "value": "Proof-of-Inference (PoI)" },
-    { "trait_type": "Max_Supply", "value": "1,000,000 $DEAI (Ultra-Scarce)" },
-    { "trait_type": "Founder_Locked_Reserve", "value": "500,000 $DEAI (50% Vault)" },
+    { "trait_type": "Max_Supply", "value": "1,000,000 $DEAIM (Ultra-Scarce)" },
+    { "trait_type": "Founder_Locked_Reserve", "value": "500,000 $DEAIM (50% Vault)" },
     { "trait_type": "Founder_Vesting_Rule", "value": "1-Year Cliff (0% Year 1) + 10% Annually over 10 Years" },
-    { "trait_type": "Trading_Pair", "value": "$DEAI / SOL (Raydium CPMM / Meteora DLMM)" },
-    { "trait_type": "Day_1_Circulating", "value": "150,000 $DEAI (15%)" },
-    { "trait_type": "Mining_Yield_Pool", "value": "250,000 $DEAI (25% Released Gradually)" },
-    { "trait_type": "Ecosystem_Grants", "value": "100,000 $DEAI (10% Vested)" },
+    { "trait_type": "Trading_Pair", "value": "$DEAIM / SOL (Raydium CPMM / Meteora DLMM)" },
+    { "trait_type": "Day_1_Circulating", "value": "150,000 $DEAIM (15%)" },
+    { "trait_type": "Mining_Yield_Pool", "value": "250,000 $DEAIM (25% Released Gradually)" },
+    { "trait_type": "Ecosystem_Grants", "value": "100,000 $DEAIM (10% Vested)" },
     { "trait_type": "Buy_Tax", "value": "0%" },
     { "trait_type": "Sell_Tax", "value": "0%" },
     { "trait_type": "API_Access_Model", "value": "100% Free Open AI API (Fair Rate Limits, Zero Burn Needed)" }

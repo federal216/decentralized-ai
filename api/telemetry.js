@@ -43,7 +43,7 @@ module.exports = async (req, res) => {
     const totalEpochs = miners.reduce((acc, m) => acc + (Number(m.epochs) || 0), 0);
 
     return res.status(200).json({
-      protocol: 'DecentralizedAI ($DEAI)',
+      protocol: 'DecentralizedAI ($DEAIM)',
       status: 'DEVNET PROTOTYPE ACTIVE',
       network: 'devnet',
       persistence: getPersistenceMode(),
@@ -67,8 +67,8 @@ module.exports = async (req, res) => {
       mining_pool_total: halving.mining_pool_total,
       next_halving_utc: halving.next_halving_utc,
       halving_schedule: halving.schedule_preview,
-      hard_supply_cap: '1,000,000 $DEAI',
-      founder_vesting: '500,000 $DEAI (Planned 1-Yr Cliff + 10%/Yr on Mainnet)',
+      hard_supply_cap: '1,000,000 $DEAIM',
+      founder_vesting: '500,000 $DEAIM (Planned 1-Yr Cliff + 10%/Yr on Mainnet)',
       timestamp: new Date().toISOString()
     });
   } catch (err) {

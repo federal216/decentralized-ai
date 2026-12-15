@@ -1,10 +1,10 @@
 @echo off
-title DecentralizedAI ($DEAI) - Mesh Telemetry Backend
+title DecentralizedAI ($DEAIM) - Mesh Telemetry Backend
 color 0B
 cls
 
 echo ===============================================================================
-echo       DECENTRALIZED AI ($DEAI) - CENTRAL MESH TELEMETRY BACKEND
+echo       DECENTRALIZED AI ($DEAIM) - CENTRAL MESH TELEMETRY BACKEND
 echo            FastAPI Server with Live Solana Devnet RPC Gateway
 echo ===============================================================================
 echo.

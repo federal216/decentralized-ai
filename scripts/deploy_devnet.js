@@ -84,8 +84,8 @@ async function main() {
         }
     }
 
-    // 4. Create SPL Token Mint ($DEAI)
-    console.log('\x1b[36m[*] Initializing SPL Token Mint ($DEAI - 9 Decimals)...\x1b[0m');
+    // 4. Create SPL Token Mint ($DEAIM)
+    console.log('\x1b[36m[*] Initializing SPL Token Mint ($DEAIM - 9 Decimals)...\x1b[0m');
     const mint = await createMint(
         connection,
         payer,
@@ -93,9 +93,9 @@ async function main() {
         payer.publicKey,       // Freeze Authority
         9                      // 9 Decimals
     );
-    console.log(`\x1b[32m[✔] $DEAI Token Mint Created:\x1b[0m \x1b[1m\x1b[93m${mint.toBase58()}\x1b[0m`);
+    console.log(`\x1b[32m[✔] $DEAIM Token Mint Created:\x1b[0m \x1b[1m\x1b[93m${mint.toBase58()}\x1b[0m`);
 
-    // 5. Create Token Account & Mint 1,000,000 $DEAI
+    // 5. Create Token Account & Mint 1,000,000 $DEAIM
     console.log(`\x1b[36m[*] Creating Associated Token Account for: ${recipientPubkey.toBase58()}...\x1b[0m`);
     const tokenAccount = await getOrCreateAssociatedTokenAccount(
         connection,
@@ -106,7 +106,7 @@ async function main() {
     console.log(`\x1b[32m[✔] Token Account Address:\x1b[0m ${tokenAccount.address.toBase58()}`);
 
     const supply = 1000000n * 1000000000n; // 1,000,000 with 9 decimals
-    console.log('\x1b[36m[*] Minting 1,000,000 $DEAI into Vault...\x1b[0m');
+    console.log('\x1b[36m[*] Minting 1,000,000 $DEAIM into Vault...\x1b[0m');
     await mintTo(
         connection,
         payer,
@@ -115,10 +115,10 @@ async function main() {
         payer,
         supply
     );
-    console.log('\x1b[32m[✔] 1,000,000 $DEAI Minted Successfully!\x1b[0m');
+    console.log('\x1b[32m[✔] 1,000,000 $DEAIM Minted Successfully!\x1b[0m');
 
     // 6. Attach Metaplex Token Metadata BEFORE revoking Mint Authority
-    console.log('\x1b[36m[*] Attaching Metaplex Token Metadata (DecentralizedAI / $DEAI)...\x1b[0m');
+    console.log('\x1b[36m[*] Attaching Metaplex Token Metadata (DecentralizedAI / $DEAIM)...\x1b[0m');
     const rpcUrl = clusterApiUrl('devnet');
     const umi = createUmi(rpcUrl);
     const umiSigner = createSignerFromKeypair(umi, fromWeb3JsKeypair(payer));
@@ -133,7 +133,7 @@ async function main() {
         updateAuthority: umiSigner.publicKey,
         data: {
             name: 'DecentralizedAI',
-            symbol: 'DEAI',
+            symbol: 'DEAIM',
             uri: METADATA_URI,
             sellerFeeBasisPoints: 0,
             creators: null,
@@ -179,7 +179,7 @@ async function main() {
         network: "devnet",
         rpc_url: rpcUrl,
         name: "DecentralizedAI",
-        symbol: "DEAI",
+        symbol: "DEAIM",
         mint_address: mint.toBase58(),
         metadata_pda: String(metadataPda[0]),
         metadata_uri: METADATA_URI,
@@ -195,8 +195,8 @@ async function main() {
     fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2));
 
     console.log('\n' + '='.repeat(80));
-    console.log('\x1b[32m🎉 DECENTRALIZED AI ($DEAI) DEVNET BAŞARIYLA YAYINLANDI!\x1b[0m');
-    console.log(`  • Token Adı:      DecentralizedAI ($DEAI)`);
+    console.log('\x1b[32m🎉 DECENTRALIZED AI ($DEAIM) DEVNET BAŞARIYLA YAYINLANDI!\x1b[0m');
+    console.log(`  • Token Adı:      DecentralizedAI ($DEAIM)`);
     console.log(`  • Toplam Arz:     1,000,000 (Sabit & Kilitli)`);
     console.log(`  • Mint Adresi:    \x1b[93m${mint.toBase58()}\x1b[0m`);
     console.log(`  • Sahip Cüzdan:   \x1b[94m${recipientPubkey.toBase58()}\x1b[0m`);

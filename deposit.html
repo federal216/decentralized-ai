@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <title>DecentralizedAI ($DEAI) — Ödeme Kasası Yükleme (Devnet)</title>
+  <title>DecentralizedAI ($DEAIM) — Ödeme Kasası Yükleme (Devnet)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/@solana/web3.js@1.95.8/lib/index.iife.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
     <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
       <div>
         <div class="text-[11px] mono uppercase tracking-wider text-emerald-400 font-bold">Solana Devnet Testnet</div>
-        <h1 class="text-lg font-extrabold text-white">Ödeme Kasasına $DEAI Aktar</h1>
+        <h1 class="text-lg font-extrabold text-white">Ödeme Kasasına $DEAIM Aktar</h1>
       </div>
       <a href="./index.html" class="text-xs mono text-zinc-400 hover:text-white underline">Ana Sayfa</a>
     </div>
@@ -32,7 +32,7 @@
       </div>
       <div class="text-[10px] text-zinc-500 break-all" id="vault-pubkey-full">7LuKJHdnhGSZumntxyJnmNhBt1P1MUvnhvYio5MkfaMM</div>
       <div class="flex justify-between gap-2 pt-1 border-t border-white/5">
-        <span class="text-zinc-400">Kasa $DEAI Bakiyesi:</span>
+        <span class="text-zinc-400">Kasa $DEAIM Bakiyesi:</span>
         <span id="vault-deai-bal" class="text-emerald-400 font-bold">Yükleniyor...</span>
       </div>
       <div class="flex justify-between gap-2">
@@ -67,7 +67,7 @@
           <span id="user-wallet-short" class="text-white font-bold">--</span>
         </div>
         <div class="flex justify-between gap-2">
-          <span class="text-zinc-400">Devnet $DEAI:</span>
+          <span class="text-zinc-400">Devnet $DEAIM:</span>
           <span id="user-deai-bal" class="text-emerald-400 font-bold">--</span>
         </div>
         <div class="flex justify-between gap-2">
@@ -80,7 +80,7 @@
     <!-- Amount & Actions -->
     <div id="transfer-box" class="hidden space-y-3">
       <div>
-        <label for="amount-input" class="block text-xs font-bold text-zinc-300 mb-1.5">Gönderilecek $DEAI Miktarı</label>
+        <label for="amount-input" class="block text-xs font-bold text-zinc-300 mb-1.5">Gönderilecek $DEAIM Miktarı</label>
         <input id="amount-input" type="number" min="1" max="1000000" step="1" value="250000"
           class="w-full mono px-3.5 py-2.5 rounded-xl bg-black border border-white/15 text-white text-base font-bold focus:outline-none focus:border-emerald-400">
         <div class="grid grid-cols-4 gap-2 mt-2 text-xs mono">
@@ -214,7 +214,7 @@
           return acc + Number(info.uiAmount || 0);
         }, 0);
         document.getElementById('vault-sol-bal').innerText = `${sol} SOL`;
-        document.getElementById('vault-deai-bal').innerText = `${deai.toLocaleString()} $DEAI`;
+        document.getElementById('vault-deai-bal').innerText = `${deai.toLocaleString()} $DEAIM`;
       } catch {
         document.getElementById('vault-sol-bal').innerText = 'Devnet RPC meşgul';
       }
@@ -236,7 +236,7 @@
       document.getElementById('user-wallet-short').innerText =
         `${connectedPubkey.slice(0, 6)}...${connectedPubkey.slice(-4)}`;
       document.getElementById('user-sol-bal').innerText = `${sol} SOL`;
-      document.getElementById('user-deai-bal').innerText = `${deai.toLocaleString()} $DEAI`;
+      document.getElementById('user-deai-bal').innerText = `${deai.toLocaleString()} $DEAIM`;
     }
 
     async function connectPhantom() {
@@ -285,7 +285,7 @@
       const provider = getProvider();
       if (!provider || !connectedPubkey) return showStatus('Önce Phantom cüzdanınızı bağlayın.', 'error');
       const amount = Number(document.getElementById('amount-input').value || 0);
-      if (!Number.isFinite(amount) || amount <= 0) return showStatus('Geçerli bir $DEAI miktarı girin.', 'error');
+      if (!Number.isFinite(amount) || amount <= 0) return showStatus('Geçerli bir $DEAIM miktarı girin.', 'error');
 
       setBusy(true);
       try {
@@ -321,7 +321,7 @@
         ]);
         await confirmSignature(sig);
         await Promise.all([refreshVaultInfo(), refreshUserBalances()]);
-        showStatus(`Başarılı! ${amount.toLocaleString()} $DEAI Ödeme Kasasına aktarıldı.`, 'ok', sig);
+        showStatus(`Başarılı! ${amount.toLocaleString()} $DEAIM Ödeme Kasasına aktarıldı.`, 'ok', sig);
       } catch (err) {
         showStatus(`Hata: ${err && err.message ? err.message : err}`, 'error');
       } finally {
@@ -332,7 +332,7 @@
     async function sendDirectDevnet() {
       const provider = getProvider();
       if (!provider || !connectedPubkey) return showStatus('Önce Phantom cüzdanınızı bağlayın.', 'error');
-      if (!userSenderAta) return showStatus('Bu cüzdanda $DEAI token hesabı bulunamadı.', 'error');
+      if (!userSenderAta) return showStatus('Bu cüzdanda $DEAIM token hesabı bulunamadı.', 'error');
       const amountStr = String(document.getElementById('amount-input').value || '').trim();
 
       setBusy(true);
@@ -373,7 +373,7 @@
         }
         await confirmSignature(sig);
         await Promise.all([refreshVaultInfo(), refreshUserBalances()]);
-        showStatus(`Başarılı! ${Number(amountStr).toLocaleString()} $DEAI Ödeme Kasasına aktarıldı.`, 'ok', sig);
+        showStatus(`Başarılı! ${Number(amountStr).toLocaleString()} $DEAIM Ödeme Kasasına aktarıldı.`, 'ok', sig);
       } catch (err) {
         showStatus(`Hata: ${err && err.message ? err.message : err}`, 'error');
       } finally {

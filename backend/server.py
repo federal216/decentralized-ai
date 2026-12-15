@@ -1,5 +1,5 @@
 """
-DecentralizedAI ($DEAI) - Local Mesh Telemetry & Coordination Backend
+DecentralizedAI ($DEAIM) - Local Mesh Telemetry & Coordination Backend
 FastAPI Engine with Live Solana Devnet RPC Integration (Zero Fake Metrics)
 """
 
@@ -142,7 +142,7 @@ def fetch_live_solana_info():
 @app.get("/")
 def root():
     return {
-        "protocol": "DecentralizedAI ($DEAI)",
+        "protocol": "DecentralizedAI ($DEAIM)",
         "network": "Solana Devnet",
         "mint": TOKEN_MINT,
         "status": "DEVNET PROTOTYPE ACTIVE",
@@ -161,7 +161,7 @@ def get_telemetry():
     total_epochs = sum(n.get("epochs", 0) for n in ACTIVE_NODES.values())
 
     return {
-        "protocol": "DecentralizedAI ($DEAI)",
+        "protocol": "DecentralizedAI ($DEAIM)",
         "status": "DEVNET PROTOTYPE ACTIVE",
         "network": "devnet",
         "persistence": "local-memory",
@@ -174,7 +174,7 @@ def get_telemetry():
         "mesh_compute_tflops": total_tflops,
         "total_mined_rewards": total_rewards,
         "total_epochs": total_epochs,
-        "hard_supply_cap": "1,000,000 $DEAI",
+        "hard_supply_cap": "1,000,000 $DEAIM",
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
 

@@ -1,7 +1,7 @@
-# DecentralizedAI ($DEAI) — Open-Source DePIN Testnet Prototype
+# DecentralizedAI ($DEAIM) — Open-Source DePIN Testnet Prototype
 
 [![Solana Devnet](https://img.shields.io/badge/Solana-Devnet%20Verified-14F195?logo=solana&logoColor=white)](https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet)
-[![Total Supply](https://img.shields.io/badge/Max%20Supply-1%2C000%2C000%20%24DEAI-00f2fe)](https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet)
+[![Total Supply](https://img.shields.io/badge/Max%20Supply-1%2C000%2C000%20%24DEAIM-00f2fe)](https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet)
 [![Live API](https://img.shields.io/badge/Testnet%20API-Vercel%20Live-black?logo=vercel)](https://decentralized-ai-beta.vercel.app/api/telemetry)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -50,7 +50,7 @@ curl -sSL https://federal216.github.io/decentralized-ai/scripts/worker_node.py -
 * **Solana Wallet Validation:** Every registered wallet must be a valid Ed25519 Solana address (e.g., Phantom or Solflare) — zero SOL balance or email is required to join the Testnet.
 * **Single-Use PoI Challenge:** Each epoch requires solving a server-issued nonce challenge alongside local hardware compute.
 * **IP Sybil Protection:** Max 50 distinct wallets registered per IP within 24 hours.
-* **1st-of-Month Auto-Payout (`0 0 1 * *`) & Annual Halving:** First payout unlocks on **Feb 1, 2027 at 00:00 UTC** (30-day post-launch LP protection), then on the 1st of every month Vercel Cron calculates verified proportional `$DEAI` shares against the annual halving pool (`10,416 $DEAI/mo` Year 1 → `5,208` Year 2 → `2,604` Year 3 → `1,302` Year 4) and executes SPL transfers automatically when the Payout Vault is funded.
+* **1st-of-Month Auto-Payout (`0 0 1 * *`) & Annual Halving:** First payout unlocks on **Feb 1, 2027 at 00:00 UTC** (30-day post-launch LP protection), then on the 1st of every month Vercel Cron calculates verified proportional `$DEAIM` shares against the annual halving pool (`10,416 $DEAIM/mo` Year 1 → `5,208` Year 2 → `2,604` Year 3 → `1,302` Year 4) and executes SPL transfers automatically when the Payout Vault is funded.
 * **4 Active Compute Modes:** Live mesh supports Ollama AI Prompts, Distributed Tensor Matrix jobs, CPU Compute Rental batches, and 3D Raytraced Render frames (plus Direct P2P / Vercel / Cloudflare Edge / Standalone `server.js` failover).
 
 ---
@@ -60,20 +60,20 @@ curl -sSL https://federal216.github.io/decentralized-ai/scripts/worker_node.py -
 | Parameter | Value |
 | :--- | :--- |
 | **Token Name** | `DecentralizedAI` |
-| **Token Symbol** | `$DEAI` |
+| **Token Symbol** | `$DEAIM` |
 | **Network** | Solana Devnet (SPL Standard — Testnet Only) |
 | **Devnet Mint Address** | [`HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL`](https://explorer.solana.com/address/HjZ8bYi9LRKRDrvid12wXA2tqFbxzqLdSxcXU736bFgL?cluster=devnet) |
-| **Hard Max Supply** | `1,000,000 $DEAI` (Mint & Freeze Authority Revoked) |
+| **Hard Max Supply** | `1,000,000 $DEAIM` (Mint & Freeze Authority Revoked) |
 | **Decimals** | 9 |
 
 ---
 
-## 📊 Planned Mainnet Tokenomics (1,000,000 $DEAI)
+## 📊 Planned Mainnet Tokenomics (1,000,000 $DEAIM)
 
-* **50% (500,000 $DEAI) — Founder Reserve:** Planned 1-Year Hard Cliff + 10% linear annual unlock over 10 years.
-* **25% (250,000 $DEAI) — GPU / CPU Mining & 3D Render Pool:** Annual PoI halving schedule (`10,416/mo` Year 1 → `5,208` Year 2 → `2,604` Year 3) distributed from Feb 1, 2027.
-* **15% (150,000 $DEAI) — Initial DEX Liquidity:** Paired with SOL at future Mainnet TGE.
-* **10% (100,000 $DEAI) — Ecosystem & CEX Listings:** 24-month linear vesting for audits and exchange reserves.
+* **50% (500,000 $DEAIM) — Founder Reserve:** Planned 1-Year Hard Cliff + 10% linear annual unlock over 10 years.
+* **25% (250,000 $DEAIM) — GPU / CPU Mining & 3D Render Pool:** Annual PoI halving schedule (`10,416/mo` Year 1 → `5,208` Year 2 → `2,604` Year 3) distributed from Feb 1, 2027.
+* **15% (150,000 $DEAIM) — Initial DEX Liquidity:** Paired with SOL at future Mainnet TGE.
+* **10% (100,000 $DEAIM) — Ecosystem & CEX Listings:** 24-month linear vesting for audits and exchange reserves.
 
 ---
 *License: MIT. Experimental open-source Devnet prototype.*

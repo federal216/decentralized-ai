@@ -197,7 +197,7 @@ async function runMonthlyPayout({ period, dryRun = false, poolOverride } = {}) {
     const reason = !vaultKeypair
       ? 'DEAI_PAYOUT_SECRET_KEY not configured on server (tokens remain in Founder Phantom wallet)'
       : (vaultDeaiBalance < plan.totalAllocatedDeai
-        ? `Payout vault balance (${vaultDeaiBalance} $DEAI) is below required allocation (${plan.totalAllocatedDeai} $DEAI)`
+        ? `Payout vault balance (${vaultDeaiBalance} $DEAIM) is below required allocation (${plan.totalAllocatedDeai} $DEAIM)`
         : 'Insufficient SOL fee balance in payout vault');
 
     const snapshot = {

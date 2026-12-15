@@ -1,10 +1,10 @@
-# DecentralizedAI ($DEAI) — Master Protocol Whitepaper
+# DecentralizedAI ($DEAIM) — Master Protocol Whitepaper
 ### Autonomous Peer-to-Peer Neural Compute Mesh & DePIN Inference Engine
 **Document Version:** 2.0.0 (Mainnet Architecture Specification)  
 **Smart Contract Architecture:** Solana SPL Standard  
-**Ticker Symbol:** `$DEAI`  
-**Hard Max Supply:** 1,000,000 $DEAI (Strictly Finite, Non-Mintable)  
-**Founder & Treasury Reserve:** 500,000 $DEAI (50% Protocol Timelock)  
+**Ticker Symbol:** `$DEAIM`  
+**Hard Max Supply:** 1,000,000 $DEAIM (Strictly Finite, Non-Mintable)  
+**Founder & Treasury Reserve:** 500,000 $DEAIM (50% Protocol Timelock)  
 
 ---
 
@@ -14,7 +14,7 @@ Centralized artificial intelligence providers (OpenAI, AWS, Google Cloud, Micros
 
 Meanwhile, a massive, uncoordinated global supply of consumer compute—exceeding 150 million NVIDIA GeForce RTX GPUs—remains drastically underutilized. 
 
-**DecentralizedAI ($DEAI)** is a decentralized physical infrastructure network (DePIN) and peer-to-peer compute routing protocol that aggregates consumer GPUs into a unified, censorship-resistant neural supercomputer. Powered by a novel **Proof-of-Inference (PoI)** consensus mechanism and an ultra-scarce, strictly hard-capped supply of **1,000,000 $DEAI**, the protocol establishes an autonomous compute economy where hardware owners earn cryptographic emissions for verified model execution.
+**DecentralizedAI ($DEAIM)** is a decentralized physical infrastructure network (DePIN) and peer-to-peer compute routing protocol that aggregates consumer GPUs into a unified, censorship-resistant neural supercomputer. Powered by a novel **Proof-of-Inference (PoI)** consensus mechanism and an ultra-scarce, strictly hard-capped supply of **1,000,000 $DEAIM**, the protocol establishes an autonomous compute economy where hardware owners earn cryptographic emissions for verified model execution.
 
 ---
 
@@ -39,7 +39,7 @@ A single NVIDIA GeForce RTX 3060 (12GB) or RTX 4090 (24GB) is capable of serving
                        [ Client API Request / Query ]
                                      │
                                      ▼
-                    [ DEAI Dynamic Shard Orchestrator ]
+                    [ DEAIM Dynamic Shard Orchestrator ]
                                      │
          ┌───────────────────────────┼───────────────────────────┐
          ▼                           ▼                           ▼
@@ -70,11 +70,11 @@ $$\mathcal{R}_{\text{epoch}} = \underbrace{(T_{\text{online}} \times \alpha)}_{\
 Where:
 * **$T_{\text{online}}$ (Süre / Uptime):** Rewards nodes simply for staying online, maintaining low ping (<50ms), and keeping model shards warm in VRAM. This ensures 24/7 instant response times.
 * **$\text{TFLOPS}_i$ (İş Hacmi / Workload):** Rewards nodes for every matrix multiplication, inference query, and prompt token processed. Heavy compute jobs (e.g. 70B reasoning steps) receive a multiplier $\mathcal{M}_{\text{model}}$.
-* **$R_{\text{epoch}}$:** Distributed directly to the node operator's Solana wallet in $DEAI tokens on each 10-minute block epoch.
+* **$R_{\text{epoch}}$:** Distributed directly to the node operator's Solana wallet in $DEAIM tokens on each 10-minute block epoch.
 
 ---
 
-### 2.2 The Self-Evolving Swarm: How $DEAI Grows Exponentially Stronger
+### 2.2 The Self-Evolving Swarm: How $DEAIM Grows Exponentially Stronger
 A single consumer graphics card cannot run a 671-billion parameter frontier AI model alone. But when thousands of consumer GPUs connect via DecentralizedAI's peer-to-peer mesh, an extraordinary emergent intelligence is born:
 
 1. **Dynamic Tensor Sharding (Pipeline Parallelism):**
@@ -86,7 +86,7 @@ A single consumer graphics card cannot run a 671-billion parameter frontier AI m
    * **Higher TFLOPS** $\longrightarrow$ **Larger Open-Source Model Support (8B $\to$ 70B+)**.
    * **Smarter Open Mesh** $\longrightarrow$ **More Developers Using Our 100% Free AI API**.
    * **More Real Traffic** $\longrightarrow$ **More GPU Miners & Stronger Community Demand**.
-   The AI does not remain static; with every hour of compute provided, **$DEAI becomes mathematically smarter, faster, and more sovereign**.
+   The AI does not remain static; with every hour of compute provided, **$DEAIM becomes mathematically smarter, faster, and more sovereign**.
 
 ---
 
@@ -94,64 +94,64 @@ A single consumer graphics card cannot run a 671-billion parameter frontier AI m
 
 ## 3. Strict 1,000,000 Tokenomics & Emission Schedule
 
-Unlike inflationary shitcoins that flood the market with billions of worthless tokens, **DecentralizedAI ($DEAI)** adopts an **ultra-scarce, hard-money monetary model** inspired by Yearn Finance ($YFI) and Bitcoin.
+Unlike inflationary shitcoins that flood the market with billions of worthless tokens, **DecentralizedAI ($DEAIM)** adopts an **ultra-scarce, hard-money monetary model** inspired by Yearn Finance ($YFI) and Bitcoin.
 
 ### 3.1 Hard Supply Constraint
-* **Max Total Supply:** **1,000,000 $DEAI** (One Million Tokens, exactly).
+* **Max Total Supply:** **1,000,000 $DEAIM** (One Million Tokens, exactly).
 * **Mint Authority:** Permanently Revoked & Burned. Zero new tokens can ever be minted under any circumstances.
 * **Decimal Precision:** 9 (Solana Standard).
 
 ```
 ╔════════════════════════════════════════════════════════════════════════╗
-║                   $DEAI TOTAL SUPPLY: 1,000,000                        ║
+║                   $DEAIM TOTAL SUPPLY: 1,000,000                        ║
 ╠══════════════════════════════════╦══════════════════╦══════════════════╣
 ║ ALLOCATION CATEGORY              ║ TOKEN AMOUNT     ║ PERCENTAGE       ║
 ╠══════════════════════════════════╬══════════════════╬══════════════════╣
-║ Founder & Protocol Treasury Lock ║ 500,000 $DEAI    ║ 50.0%            ║
-║ Proof-of-Inference Mining Yield  ║ 250,000 $DEAI    ║ 25.0%            ║
-║ Initial Liquidity (DEX Pool)     ║ 150,000 $DEAI    ║ 15.0%            ║
-║ Ecosystem Grants & Development   ║ 100,000 $DEAI    ║ 10.0%            ║
+║ Founder & Protocol Treasury Lock ║ 500,000 $DEAIM    ║ 50.0%            ║
+║ Proof-of-Inference Mining Yield  ║ 250,000 $DEAIM    ║ 25.0%            ║
+║ Initial Liquidity (DEX Pool)     ║ 150,000 $DEAIM    ║ 15.0%            ║
+║ Ecosystem Grants & Development   ║ 100,000 $DEAIM    ║ 10.0%            ║
 ╚══════════════════════════════════╩══════════════════╩══════════════════╝
 ```
 
 ---
 
-### 3.2 Founder Reserve Timelock (500,000 $DEAI / 50%)
+### 3.2 Founder Reserve Timelock (500,000 $DEAIM / 50%)
 To establish an unassailable institutional standard of trust, eliminate any possibility of developer dumping, and demonstrate absolute long-term alignment with protocol expansion:
 
-* **Locked Vault Amount:** **500,000 $DEAI (Exactly 50% of Total Max Supply)**.
+* **Locked Vault Amount:** **500,000 $DEAIM (Exactly 50% of Total Max Supply)**.
 * **On-Chain Custody:** Enforced by an immutable on-chain timelock contract (Solana Anchor Multi-Sig Vault / Streamflow Protocol).
 * **The 1-Year Cliff & 10-Year Vesting Schedule:**
   - **1-Year Absolute Hard Cliff (Month 0 to 12):** ZERO (0) tokens can be unlocked or withdrawn under any condition during the first 365 days. The entire 500,000 reserve remains 100% frozen on-chain.
-  - **Post-Cliff Annual 10% Tranches (Year 2 to 11):** Beginning on Month 12, exactly **10% of the reserve (50,000 $DEAI)** unlocks annually over a 10-year span:
-    * **End of Year 1 (Month 12):** 1st Tranche Unlocks → 50,000 $DEAI (10%)
-    * **End of Year 2 (Month 24):** 2nd Tranche Unlocks → 50,000 $DEAI (10%)
-    * **End of Year 3 (Month 36):** 3rd Tranche Unlocks → 50,000 $DEAI (10%)
-    * **Years 4 through 10:** 50,000 $DEAI unlocked per year until all 500,000 tokens are vested.
-* **Economic Signaling:** In an industry plagued by short-term pump-and-dump schemes, an 11-year protocol commitment establishes $DEAI alongside Bitcoin and Ethereum as a generational, non-extractive compute standard.
+  - **Post-Cliff Annual 10% Tranches (Year 2 to 11):** Beginning on Month 12, exactly **10% of the reserve (50,000 $DEAIM)** unlocks annually over a 10-year span:
+    * **End of Year 1 (Month 12):** 1st Tranche Unlocks → 50,000 $DEAIM (10%)
+    * **End of Year 2 (Month 24):** 2nd Tranche Unlocks → 50,000 $DEAIM (10%)
+    * **End of Year 3 (Month 36):** 3rd Tranche Unlocks → 50,000 $DEAIM (10%)
+    * **Years 4 through 10:** 50,000 $DEAIM unlocked per year until all 500,000 tokens are vested.
+* **Economic Signaling:** In an industry plagued by short-term pump-and-dump schemes, an 11-year protocol commitment establishes $DEAIM alongside Bitcoin and Ethereum as a generational, non-extractive compute standard.
 
 ---
 
 ### 3.3 The Controlled Emission Schedule (Peyderpey Salım)
-The remaining 500,000 $DEAI tokens enter circulation through strictly audited mathematical constraints:
+The remaining 500,000 $DEAIM tokens enter circulation through strictly audited mathematical constraints:
 
-#### 1. Initial Liquidity Pool (150,000 $DEAI / 15%)
+#### 1. Initial Liquidity Pool (150,000 $DEAIM / 15%)
 * Planned for Raydium CPMM / Meteora DLMM alongside SOL on Mainnet launch.
 * **Initial LP tokens locked/burned** to guarantee transparent, un-ruggable trading depth.
 * **Zero Founder Pre-Sale:** The founder receives 0 liquid tokens at launch. 100% of day-one tradeable float is strictly community and LP owned.
 
-#### 2. GPU / CPU Mining, Rental & 3D Render Rewards (250,000 $DEAI / 25%)
+#### 2. GPU / CPU Mining, Rental & 3D Render Rewards (250,000 $DEAIM / 25%)
 * Released strictly to GPU, CPU, and Render worker nodes based on a dual-metric Proof-of-Inference algorithm:
   - **Uptime Duration (Zaman Kanıtı):** Baseline rewards for maintaining network availability, low latency, and P2P readiness.
   - **Compute Workload (İş Hacmi Kanıtı):** Dynamic rewards across **Ollama LLM inference**, **Tensor Matrix multiplication**, **CPU Compute Rental batches**, and **3D PBR Raytraced Frame rendering**.
 * **Annual Halving Schedule (Starting Feb 1, 2027):**
-  - **Year 1:** `10,416 $DEAI / month` (`124,992 $DEAI / year`)
-  - **Year 2:** `5,208 $DEAI / month` (`62,496 $DEAI / year`)
-  - **Year 3:** `2,604 $DEAI / month` (`31,248 $DEAI / year`)
-  - **Year 4:** `1,302 $DEAI / month` (`15,624 $DEAI / year`)
-  - **Year 5+:** `651 $DEAI / month` halving annually while staying strictly beneath the 250,000 cap.
+  - **Year 1:** `10,416 $DEAIM / month` (`124,992 $DEAIM / year`)
+  - **Year 2:** `5,208 $DEAIM / month` (`62,496 $DEAIM / year`)
+  - **Year 3:** `2,604 $DEAIM / month` (`31,248 $DEAIM / year`)
+  - **Year 4:** `1,302 $DEAIM / month` (`15,624 $DEAIM / year`)
+  - **Year 5+:** `651 $DEAIM / month` halving annually while staying strictly beneath the 250,000 cap.
 
-#### 3. Ecosystem & Strategic Expansion (100,000 $DEAI / 10%)
+#### 3. Ecosystem & Strategic Expansion (100,000 $DEAIM / 10%)
 * Dedicated to hackathon rewards, independent security audits, and Tier-1 CEX listing reserves.
 * Vested linearly over 24 months with milestone-based community DAO approval.
 
@@ -159,11 +159,11 @@ The remaining 500,000 $DEAI tokens enter circulation through strictly audited ma
 
 ## 4. Free Open AI API & Post-Halving CPU/GPU/Render Rental (Zero Burn Needed)
 
-With only **1,000,000 $DEAI** ever existing and Mint Authority permanently revoked, the protocol combines a **free public API** with **real compute & render rental revenue** as annual halvings reduce token emissions:
+With only **1,000,000 $DEAIM** ever existing and Mint Authority permanently revoked, the protocol combines a **free public API** with **real compute & render rental revenue** as annual halvings reduce token emissions:
 
 * **100% Free Base API Tier (`$0`):** Developers query the distributed Ollama LLM, Tensor Matrix, CPU compute, and 3D render mesh at `$0` base cost (with fair rate limits).
 * **Zero-Tax Trading:** 0% Buy Tax, 0% Sell Tax.
-* **Post-Halving Compute Rental & Priority Lanes:** High-throughput enterprise clients hold `$DEAI` for boosted priority queues or rent dedicated CPU/GPU/3D Render compute batches, routing real external demand directly to worker nodes.
+* **Post-Halving Compute Rental & Priority Lanes:** High-throughput enterprise clients hold `$DEAIM` for boosted priority queues or rent dedicated CPU/GPU/3D Render compute batches, routing real external demand directly to worker nodes.
 
 ---
 
@@ -185,11 +185,11 @@ python scripts/worker_node.py --wallet <YOUR_SOLANA_WALLET>
 
 ## 6. Mathematical Scarcity Comparison
 
-| Metric | Bitcoin ($BTC) | Yearn Finance ($YFI) | DecentralizedAI ($DEAI) |
+| Metric | Bitcoin ($BTC) | Yearn Finance ($YFI) | DecentralizedAI ($DEAIM) |
 | :--- | :--- | :--- | :--- |
 | **Max Supply** | 21,000,000 | 36,666 | **1,000,000 (Fixed Forever)** |
 | **Founder Locked** | ~1,100,000 (Satoshi) | 0 | **500,000 (50% Plan)** |
-| **Day-1 Circulating** | ~50 BTC | ~30,000 YFI | **150,000 DEAI (15%)** |
+| **Day-1 Circulating** | ~50 BTC | ~30,000 YFI | **150,000 DEAIM (15%)** |
 | **API Model** | N/A | N/A | **100% Free Community AI API** |
 | **Inflation / Burn** | Halving Inflation | Buyback | **0% Inflation (No Burn Needed)** |
 
@@ -199,9 +199,9 @@ With only 150,000 tokens in day-one circulation, modest liquidity creates explos
 
 ## 7. Legal & Regulatory Disclosures
 
-DecentralizedAI (`$DEAI`) is an open-source decentralized utility token designed strictly for peer-to-peer compute routing and cryptographic node compensation. 
+DecentralizedAI (`$DEAIM`) is an open-source decentralized utility token designed strictly for peer-to-peer compute routing and cryptographic node compensation. 
 
-1. **No Equity or Profit Guarantees:** Acquisition of `$DEAI` does not confer shares, dividends, or ownership in any centralized corporate entity.
+1. **No Equity or Profit Guarantees:** Acquisition of `$DEAIM` does not confer shares, dividends, or ownership in any centralized corporate entity.
 2. **Volatile Asset Classification:** Cryptographic tokens are subject to extreme market volatility. Past performance of consumer hardware or network metrics does not guarantee future financial returns.
 3. **Open-Source Protocol:** The software is provided "as is" under the MIT open-source license without warranty of any kind.
 

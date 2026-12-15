@@ -215,7 +215,7 @@ async function buildVaultDepositPartialTx(rpcUrl, feePayerSecret, senderWallet, 
   }
   const baseUnits = parseAmountToBaseUnits9(rawAmount);
   if (!baseUnits || baseUnits > 1000000n * 1000000000n) {
-    throw new Error('Amount must be between 0.000000001 and 1,000,000 $DEAI');
+    throw new Error('Amount must be between 0.000000001 and 1,000,000 $DEAIM');
   }
 
   const senderAta = getAssociatedTokenAddress(mint, senderWallet);
@@ -229,7 +229,7 @@ async function buildVaultDepositPartialTx(rpcUrl, feePayerSecret, senderWallet, 
 
   const senderRaw = senderBalRes.ok && senderBalRes.result && senderBalRes.result.value && senderBalRes.result.value.amount;
   if (!senderRaw || BigInt(senderRaw) < baseUnits) {
-    throw new Error('Insufficient $DEAI token balance on Solana Devnet for this transfer');
+    throw new Error('Insufficient $DEAIM token balance on Solana Devnet for this transfer');
   }
 
   const blockhash = bhRes.ok && bhRes.result && bhRes.result.value && bhRes.result.value.blockhash;

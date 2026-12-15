@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DecentralizedAI ($DEAI) - Edge Compute Worker Node Client v2.5.0
+DecentralizedAI ($DEAIM) - Edge Compute Worker Node Client v2.5.0
 Runs real local hardware compute across ALL GPUs & CPUs:
   - Ollama LLM inference (AMD ROCm/Vulkan, NVIDIA CUDA, Apple Metal, CPU)
   - PyTorch GPU Tensors (NVIDIA CUDA, AMD ROCm, Windows DirectML for AMD/Intel, Apple MPS)
@@ -63,7 +63,7 @@ def print_banner():
   ██║  ██║██╔══╝  ██║     ██╔══╝  ██║╚██╗██║   ██║   ██╔══██╗██╔══██║██║
   ██████╔╝███████╗╚██████╗███████╗██║ ╚████║   ██║   ██║  ██║██║  ██║███████╗
   ╚═════╝ ╚══════╝ ╚═════╝╚══════╝╚═╝  ╚═══╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝
-        SOVEREIGN DePIN COMPUTE TESTNET ($DEAI on SOLANA DEVNET)
+        SOVEREIGN DePIN COMPUTE TESTNET ($DEAIM on SOLANA DEVNET)
 \033[0m"""
     print(banner)
 
@@ -1118,7 +1118,7 @@ def run_node_loop(
             except Exception:
                 pass
 
-    print(f"\n\033[92m[✔] Session Summary:\033[0m Total Recorded Points: \033[1m{total_rewards:.4f} $DEAI (Testnet)\033[0m")
+    print(f"\n\033[92m[✔] Session Summary:\033[0m Total Recorded Points: \033[1m{total_rewards:.4f} $DEAIM (Testnet)\033[0m")
     print(f"    Wallet: \033[94m{wallet_address}\033[0m")
     print(f"    Live Leaderboard: \033[96mhttps://federal216.github.io/decentralized-ai/#leaderboard\033[0m\n")
 

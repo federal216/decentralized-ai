@@ -1,10 +1,10 @@
 @echo off
-title DecentralizedAI ($DEAI) - 1-Click GPU & CPU Miner
+title DecentralizedAI ($DEAIM) - 1-Click GPU & CPU Miner
 color 0A
 cls
 
 echo ===============================================================================
-echo       DECENTRALIZED AI ($DEAI) - 1-CLICK TESTNET MINER LAUNCHER
+echo       DECENTRALIZED AI ($DEAIM) - 1-CLICK TESTNET MINER LAUNCHER
 echo    Supports NVIDIA CUDA, AMD Radeon (DirectML/ROCm/Ollama), Apple & Any CPU
 echo ===============================================================================
 echo.
